@@ -1,12 +1,14 @@
 """Check if all dependencies are installed."""
+import logging
 from pydoc import locate
 from shutil import which
 
 from packaging.version import parse
 
 from datoso import __app_name__
-from datoso.helpers import Bcolors
 from datoso.helpers.plugins import installed_seeds
+
+logger = logging.getLogger(__name__)
 
 
 def check_seed(seed: str) -> bool:
@@ -46,7 +48,16 @@ def check_module_attributes(seed: str, module: object) -> None:
         if not hasattr(module, attribute):
             located = locate(seed+'.'+attribute)
             if located is None:
-                print(f'{Bcolors.FAIL} - {Bcolors.BOLD}{seed}.{attribute}{Bcolors.ENDC} not found ({desc})')
+                logger.error(' - %s.%s not found (%s)', seed, attribute, desc)
+
+
+def check_cli_hooks(seed: str) -> None:
+    """Check that the seed's optional ``args`` module loads and uses the 2.0 contract."""
+    from datoso.commands.seed import Seed  # noqa: PLC0415
+    try:
+        Seed(name=seed.replace(f'{__app_name__}_seed_', '')).cli_hooks()
+    except Exception as exc:  # noqa: BLE001
+        logger.error(' - %s.args %s', seed, exc)  # noqa: TRY400 (a finding, not a crash)
 
 
 def check_executable(executable: str) -> bool:
@@ -60,9 +71,10 @@ def check_module(seed: str, module: object, *, repair: bool=False) -> None:  # n
     if not module:
         module = locate(seed)
     check_module_attributes(seed, module)
+    check_cli_hooks(seed)
     requirements = getattr(module, '__requirements__', None)
     if requirements and 'executables' in requirements:
         for executable in requirements['executables']:
             if not check_executable(executable):
                 seed_name = seed.replace(f'{__app_name__}_seed_', '')
-                print(f'{seed_name} - {Bcolors.FAIL}{executable}{Bcolors.ENDC} not found.')
+                logger.error('%s - %s not found.', seed_name, executable)

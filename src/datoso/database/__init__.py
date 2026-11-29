@@ -1,21 +1,18 @@
 """Database module."""
-import os
-from pathlib import Path, PosixPath
+from pathlib import PosixPath
 from threading import Lock
 from typing import Any
 
 from tinydb import JSONStorage, TinyDB
 from tinydb.middlewares import CachingMiddleware
 
-from datoso.configuration import config
-from datoso.helpers.file_utils import copy_path, parse_path
+from datoso.configuration import paths
+from datoso.helpers.file_utils import copy_path
 
-XDG_DATA_HOME = Path(os.environ.get('XDG_DATA_HOME', '~/.local/share')).expanduser()
-
-database_path = parse_path(config['PATHS'].get('DatosoPath', '~/.local/share/datoso'))
+database_path = paths.database_dir()
 database_path.mkdir(parents=True, exist_ok=True)
 
-DATABASE_URL = str(database_path / config['PATHS'].get('DatabaseFile', 'datoso.json'))
+DATABASE_URL = str(paths.database_file())
 
 class Types:
     """Types class."""

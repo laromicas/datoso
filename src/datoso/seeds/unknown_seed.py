@@ -5,6 +5,8 @@ from typing import Any
 
 from datoso.repositories.dat_file import DatFile, DatFileTypes
 
+logger = logging.getLogger(__name__)
+
 
 def detect_from_rules(dat: DatFile, rules: list) -> tuple[str, DatFile]:
     """Detect the seed for a dat file."""
@@ -14,7 +16,8 @@ def detect_from_rules(dat: DatFile, rules: list) -> tuple[str, DatFile]:
             continue
         found = True
         for rule in rule_details['rules']:
-            if not comparator(dat.header.get(rule['key']), rule['value'], rule.get('operator', 'eq')):
+            if not comparator(dat.header.get(rule['key']), rule['value'], rule.get('operator', 'eq'),
+                              case_sensitive=rule.get('case_sensitive', True)):
                 found = False
                 break
         if found:
@@ -29,13 +32,27 @@ def detect_seed(dat_file: str, rules: list) -> tuple[str, DatFile]:
         if _class:
             return seed, _class
     except Exception:
-        logging.exception('Error detecting seed type')
+        logger.debug('Error detecting the seed of %s', dat_file, exc_info=True)
         raise
     msg = f'Unknown seed type {dat_file}'
     raise LookupError(msg)
 
-def comparator(key: Any, value: Any, operator: str = 'eq') -> bool:  # noqa: C901, PLR0911, PLR0912, ANN401
+def _fold(value: Any) -> Any:  # noqa: ANN401
+    """Casefold a string, or the strings in a list/tuple; anything else is returned unchanged."""
+    if isinstance(value, str):
+        return value.casefold()
+    if isinstance(value, list | tuple):
+        return type(value)(_fold(item) for item in value)
+    return value
+
+
+def comparator(  # noqa: C901, PLR0911, PLR0912
+    key: Any, value: Any, operator: str = 'eq', *, case_sensitive: bool = True,  # noqa: ANN401
+) -> bool:
     """Return a boolean based on the comparison of the key and value."""
+    pattern, flags = value, 0 if case_sensitive else re.IGNORECASE
+    if not case_sensitive:
+        key, value = _fold(key), _fold(value)
     match operator:
         case 'eq' | 'equals' | '==':
             return key == value
@@ -54,16 +71,16 @@ def comparator(key: Any, value: Any, operator: str = 'eq') -> bool:  # noqa: C90
         case 'ni' | 'not_in' | 'is_not_contained_in' | 'hasnt' | 'has_not':
             return key not in value if value else True
         case 're' | 'regex' | 'matches' | 'match' | 'matches_regex' | 'match_regex':
-            return re.search(value, key)
+            return isinstance(key, str) and bool(re.search(pattern, key, flags))
         case 'nr' | 'not_regex' | 'not_matches' | 'not_match' | 'not_matches_regex' | 'not_match_regex':
-            return not re.search(value, key)
+            return not (isinstance(key, str) and re.search(pattern, key, flags))
         case 'sw' | 'starts_with':
             return key.startswith(value) if key else False
         case 'ew' | 'ends_with':
             return key.endswith(value) if key else False
         case 'ns' | 'not_starts_with':
             return not key.startswith(value) if key else True
-        case 'ne' | 'not_ends_with':
+        case 'nw' | 'not_ends_with':
             return not key.endswith(value) if key else True
         case 'co' | 'contains':
             return value in key if key else False

@@ -1,17 +1,39 @@
 """Fetch and Process Commands for Seeds."""
 # ruff: noqa: ERA001
+import importlib
+import importlib.util
 import re
-from argparse import ArgumentParser
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from datoso import __app_name__
 from datoso.actions.processor import Processor
-from datoso.configuration import config
+from datoso.configuration import config, paths
+from datoso.configuration.logger import LiveLine
 from datoso.helpers import Bcolors
 from datoso.helpers.file_utils import parse_path
 from datoso.helpers.plugins import PluginType, installed_seeds
 from datoso.repositories.dat_file import DirMultiDatFile
+
+
+class LegacyArgsError(Exception):
+    """A seed still uses the argparse ``args.py`` contract removed in datoso 2.0."""
+
+
+@dataclass
+class CliHooks:
+    """What a seed's ``args`` module adds to its command."""
+
+    options: list = field(default_factory=list)
+    seed_options: Callable | None = None
+    commands: object | None = None
+
+    @property
+    def empty(self) -> bool:
+        """No 2.0 hook is defined."""
+        return not self.options and self.seed_options is None and self.commands is None
+
 
 STATUS_TO_SHOW = ['Updated', 'Created', 'Error', 'Disabled', 'Deduped', 'Automerged', 'No Action Taken, Newer Found', 'Overwritten']
 
@@ -101,21 +123,21 @@ class Seed:
         fetch = self.get_module('fetch')
         fetch.fetch()
 
-    def args(self, parser: ArgumentParser) -> ArgumentParser:
-        """Seed args."""
-        try:
-            get_args = self.get_module('args')
-        except AttributeError:
-            return None
-        return get_args.seed_args(parser) if get_args else None
-
-    def parse_args(self, parser: ArgumentParser) -> None:
-        """Parse args."""
-        try:
-            get_args = self.get_module('args')
-        except AttributeError:
-            return
-        get_args.post_parser(parser) if get_args else None
+    def cli_hooks(self) -> 'CliHooks':
+        """CLI hooks from the seed's optional ``args`` module (import errors propagate)."""
+        if importlib.util.find_spec(f'{self.full_name}.args') is None:
+            return CliHooks()
+        module = importlib.import_module(f'{self.full_name}.args')
+        hooks = CliHooks(
+            options=list(getattr(module, 'OPTIONS', [])),
+            seed_options=getattr(module, 'seed_options', None),
+            commands=getattr(module, 'commands', None),
+        )
+        if hasattr(module, 'seed_args') and hooks.empty:
+            msg = (f'{self.full_name} uses the argparse args contract (seed_args/post_parser) '
+                   'removed in datoso 2.0; upgrade it')
+            raise LegacyArgsError(msg)
+        return hooks
 
     def init_config(self) -> None:
         """Initialize configuration."""
@@ -123,12 +145,12 @@ class Seed:
             get_args = self.get_module('args')
         except AttributeError:
             return
-        if get_args:
+        if get_args and hasattr(get_args, 'init_config'):
             get_args.init_config()
 
     def format_actions(self, actions: dict, data: dict | None = None) -> dict:
         """Format actions."""
-        data = data if data else {}
+        data = data or {}
         for action in actions:
             for action_name, action_value in action.items():
                 if isinstance(action_value, str):
@@ -136,11 +158,10 @@ class Seed:
         return actions
 
     def delete_line(self, line: str) -> None:
-        """Delete line."""
-        # pylint: disable=expression-not-assigned
-        [print('\b \b', end='') for x in range(len(line))]
-        print(' ' * (len(line)), end='')
-        print('\r', end='')
+        """Erase the unfinished status line (a log line in between already ended it)."""
+        if LiveLine.open:
+            print('\r' + ' ' * len(Bcolors.remove_color(line)) + '\r', end='', flush=True)
+            LiveLine.open = False
 
     def get_prefix(self, name: str) -> str:
         """Get prefix."""
@@ -194,18 +215,18 @@ class Seed:
                 and not self.get_action('Deduplicate'):
                 seed_actions.append({ 'action': 'Deduplicate' })
 
-    def process_dats(self, fltr: str | None=None, actions_to_execute: list | None=None) -> None:
-        """Process dats."""
-        tmp_path = config['PATHS'].get('DownloadPath', 'tmp')
-        dat_origin = parse_path(tmp_path) / self.get_prefix(self.name) / 'dats'
+    def process_dats(self, fltr: str | None=None, actions_to_execute: list | None=None) -> int:
+        """Process dats; return how many failed (a step ended in Error)."""
+        dat_origin = paths.download_dir() / self.get_prefix(self.name) / 'dats'
         line = ''
+        errors = 0
         self.get_actions()
         self.add_default_actions()
 
         for path, seed_actions in self.actions.items():
             new_path = Path(path.format(dat_origin=dat_origin))
             actions = self.format_actions(seed_actions, data={
-                'dat_destination': config['PATHS'].get('DatPath', 'DatRoot'),
+                'dat_destination': str(parse_path(config['PATHS'].get('DatPath', 'DatRoot'))),
                 })
             # TODO(laromicas): override actions to process from config
             if actions_to_execute:
@@ -216,24 +237,25 @@ class Seed:
                     continue
                 if file.is_dir() and not directories:
                     continue  # sub-folders have their own action path
-                if not config.getboolean('COMMAND', 'Quiet', fallback=False):
+                quiet = config.getboolean('COMMAND', 'Quiet', fallback=False)
+                if not quiet:
                     self.delete_line(line)
                     line = f'Processing {Bcolors.OKCYAN}{file.name}{Bcolors.ENDC}'
-                    print(line, end=' ', flush=True)
+                    LiveLine.write(line)
                 procesor = Processor(seed=self.name, file=file, actions=actions)
                 output = self.process_action(procesor)
-                if not config.getboolean('COMMAND', 'Quiet', fallback=False):
+                errors += 'Error' in output
+                if not quiet:
                     self.delete_line(line)
                     line = f'Processed {Bcolors.OKCYAN}{file.name}{Bcolors.ENDC}'
-                    print(line, end=' ', flush=True)
-
-                if output and not config.getboolean('COMMAND', 'Quiet', fallback=False):
-                    line += str(output)+' '
-                    print(output, end=' ', flush=True)
+                    if output:
+                        line += f' {output}'
+                    LiveLine.write(line)
                 if output or config.getboolean('COMMAND', 'Verbose', fallback=False):
+                    LiveLine.end()
                     line = ''
-                    print(line)
         self.delete_line(line)
+        return errors
 
     @staticmethod
     def list_installed() -> Iterator['Seed']:

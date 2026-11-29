@@ -7,89 +7,149 @@ import re
 import sys
 from argparse import Namespace
 from pathlib import Path
-from venv import logger
 
 from datoso import __app_name__
 from datoso.commands.doctor import check_module, check_seed
 from datoso.commands.helpers.dat import helper_command_dat
 from datoso.commands.helpers.seed import command_seed_all, command_seed_parse_actions
 from datoso.commands.seed import Seed
-from datoso.configuration import config
+from datoso.configuration import config, paths
 from datoso.database.models.dat import Dat
+from datoso.errors import report
 from datoso.helpers import Bcolors
 from datoso.helpers.file_utils import parse_path
 from datoso.helpers.plugins import installed_seeds, seed_description
+from datoso.repositories.dat_file import DatFile, DirMultiDatFile
 from datoso.repositories.dedupe import Dedupe
 from datoso.seeds.rules import Rules
 from datoso.seeds.unknown_seed import detect_seed
+
+logger = logging.getLogger(__name__)
 
 
 def command_deduper(args: Namespace) -> None:
     """Deduplicate dats, removes duplicates from input dat existing in parent dat."""
     if not args.parent and args.input.endswith(('.dat', '.xml')) and not args.auto_merge:
-        print('Parent dat is required when input is a dat file')
+        logger.error('Parent dat is required when input is a dat file')
         sys.exit(1)
         return
+    crc_only = getattr(args, 'crc_only', False) or None  # None: use PROCESS.DedupeCrcOnly
+    try:
+        merged = Dedupe(args.input, args.parent, crc_only=crc_only) if args.parent else Dedupe(args.input)
+    except (LookupError, ValueError) as exc:
+        report(exc.args[1] if len(exc.args) > 1 else exc, f'Cannot load {args.input} / {args.parent}')
+        sys.exit(1)
+    removed = merged.dedupe()
+    if not removed:
+        logger.info('Nothing to remove; %s left unchanged', args.input)
+        return
     if args.dry_run:
-        logger.setLevel(logging.DEBUG)
-    merged = Dedupe(args.input, args.parent) if args.parent else Dedupe(args.input)
-    merged.dedupe()
-    if args.output and not args.dry_run:
-        merged.save(args.output)
-    elif not args.dry_run:
-        merged.save()
-    logging.info('%s File saved to %s %s',
-                 Bcolors.OKBLUE,
-                 args.output if args.output else args.input,
-                 Bcolors.ENDC,
-                 )
+        print(f'Dry run: {removed} roms would be removed from {args.input} (nothing saved)')
+        print_removed_roms(merged)
+        return
+    merged.save(args.output)
+    logger.info('Saved %s (%i roms removed)', args.output or args.input, removed)
 
 
-def command_import(args) -> None:  # noqa: ANN001
-    """Make changes in dat config."""
-    dat_root_path = config.get('PATHS', 'DatPath', fallback='')
+DRY_RUN_LISTED = 20
 
-    if not dat_root_path or not Path(dat_root_path).exists():
-        print(f'{Bcolors.FAIL}Dat root path not set or does not exist{Bcolors.ENDC}')
+
+def print_removed_roms(merged: Dedupe) -> None:
+    """List the roms a dedupe removed (the first DRY_RUN_LISTED, or all of them with -v)."""
+    datfiles = [datfile for datfile in merged.child.datfiles if datfile.merged_roms]
+    roms = [(datfile, rom) for datfile in datfiles for rom in datfile.merged_roms]
+    limit = None if config.getboolean('COMMAND', 'Verbose', fallback=False) else DRY_RUN_LISTED
+    for datfile, rom in roms[:limit]:
+        prefix = f'{Path(str(datfile.file)).name}: ' if len(datfiles) > 1 else ''
+        print(f'  {prefix}{rom.get("name")}')
+    if limit and len(roms) > limit:
+        print(f'  … and {len(roms) - limit} more (use -v to list all)')
+
+
+DAT_SUFFIXES = ('.dat', '.xml')
+
+
+def find_dat_files(root: Path) -> list[Path]:
+    """Every .dat/.xml file under root (any case), sorted."""
+    return sorted(path for path in root.rglob('*') if path.is_file() and path.suffix.lower() in DAT_SUFFIXES)
+
+
+def registered_dir_dats() -> set[Path]:
+    """Folders the database already holds as directory DATs."""
+    return {Path(dat['new_file']) for dat in Dat.all() if dat.get('new_file') and Path(dat['new_file']).is_dir()}
+
+
+def command_import(args: Namespace) -> None:  # noqa: C901
+    """Import the DATs in DatRoot into the database (a directory DAT is imported once, as its folder)."""
+    dat_root = config.get('PATHS', 'DatPath', fallback='')
+    dat_root_path = parse_path(dat_root) if dat_root else None
+
+    if not dat_root_path or not dat_root_path.exists():
+        logger.error('Dat root path not set or does not exist')
         sys.exit(1)
         return
 
     rules = Rules().rules
+    ignore_regex = re.compile(config.get('IMPORT', 'IgnoreRegEx')) if config.get('IMPORT', 'IgnoreRegEx') else None
+    dir_dats = registered_dir_dats()
+    counts = dict.fromkeys(('imported', 'unknown', 'skipped', 'errors'), 0)
 
-    dats = { str(x):None for x in Path(dat_root_path).rglob('*.[dD][aA][tT]') }
-
-    if config.get('IMPORT', 'IgnoreRegEx'):
-        ignore_regex = re.compile(config.get('IMPORT', 'IgnoreRegEx'))
-        dats = [ dat for dat in dats if not ignore_regex.match(dat) ]
-
-    fromhere = ''
-    found = False
-    for dat_name in dats:
-        if fromhere in (dat_name, ''):
-            found = True
-        if not found:
+    for path in find_dat_files(dat_root_path):
+        dat_name = str(path)
+        if ignore_regex and ignore_regex.match(dat_name):
             continue
         if args.ignore and any(x in dat_name for x in args.ignore):
-            print(f'Ignoring {Bcolors.WARNING}{dat_name}{Bcolors.ENDC}')
+            logger.info('Ignoring %s', dat_name)
             continue
-        print(f'{dat_name} - ', end='')
+        if any(folder in path.parents for folder in dir_dats):
+            counts['skipped'] += 1  # inside a directory DAT
+            continue
         try:
+            if DatFile.class_from_file(path) is None:
+                logger.info('%s - skipped, not a DAT', dat_name)
+                counts['skipped'] += 1
+                continue
             seed, _class = detect_seed(dat_name, rules)
-            print(f'{seed} - {_class.__name__ if _class else None}')
-            dat = _class(file=dat_name)
+            target = _class.root_of(path) if issubclass(_class, DirMultiDatFile) else path
+            dat = _class(file=str(target))
             dat.load()
-            database = Dat(**{**dat.dict(), 'seed': seed, 'new_file': dat_name})
+            database = Dat(**{**dat.dict(), 'seed': seed, 'new_file': str(target)})
             database.save()
             database.flush()
-        except LookupError as e:
-            print(f'{Bcolors.FAIL}Error detecting seed type err1{Bcolors.ENDC} - {e}')
-        except TypeError as e:
-            print(f'{Bcolors.FAIL}Error detecting seed type err2{Bcolors.ENDC} - {e}')
+        except LookupError:
+            logger.warning('%s - no seed rule matches', dat_name)
+            counts['unknown'] += 1
+            continue
+        except Exception as exc:  # noqa: BLE001
+            report(exc, dat_name)
+            counts['errors'] += 1
+            continue
+        if target != path:
+            dir_dats.add(target)
+        logger.info('%s - %s - %s', target, seed, _class.__name__)
+        counts['imported'] += 1
+
+    logger.info('Imported %i, no matching seed %i, skipped %i (not a DAT / inside a directory DAT), errors %i',
+                counts['imported'], counts['unknown'], counts['skipped'], counts['errors'])
+    if counts['errors']:
+        sys.exit(1)
 
 
 def command_dat(args: Namespace) -> None:
     """Make changes in dat config."""
     helper_command_dat(args)
+
+
+def command_dat_interactive(args: Namespace) -> None:
+    """Browse and edit the DATs in a full-screen view (needs a terminal); -d/-f set the starting filter.
+
+    ``-d seed:name`` highlights that DAT; ``--details`` opens its edit form when exactly one DAT matches.
+    """
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        logger.error('Interactive mode needs a terminal; use --no-interactive or --output')
+        sys.exit(1)
+    from datoso.commands.dat_browser import browse  # noqa: PLC0415  textual is loaded only here
+    browse(args.find or args.dat_name or '', select=args.dat_name, open_form=bool(args.details))
 
 
 def command_seed_installed(_) -> None:  # noqa: ANN001
@@ -111,7 +171,7 @@ def command_seed_details(args: Namespace) -> None:
             module = seed_module
             break
     if not module:
-        print(f'Seed {Bcolors.FAIL}{args.seed}{Bcolors.ENDC} not installed')
+        logger.error('Seed %s not installed', args.seed)
         sys.exit(1)
         return
     print(f'Seed {Bcolors.OKGREEN}{args.seed}{Bcolors.ENDC} details:')
@@ -121,48 +181,71 @@ def command_seed_details(args: Namespace) -> None:
     print(f'  * Description: {module.__description__}')
 
 
+ERROR_HINT = 'Use -v (or --logging) for more information'
+
+
+def print_banner(action: str, seed: str) -> None:
+    """Log the header of a seed action."""
+    width = len(f'{action} seed {seed}')
+    logger.info('%s\n%s%s seed %s%s%s\n%s', '=' * width, Bcolors.OKCYAN, action, Bcolors.OKGREEN, seed, Bcolors.ENDC,
+                '-' * width)
+
+
+def run_seed(args: Namespace) -> bool:
+    """Fetch and/or process one seed; return False if anything failed."""
+    try:
+        seed = Seed(name=args.seed)
+    except Exception as exc:  # noqa: BLE001
+        report(exc, f'Errors loading seed {args.seed}')
+        return False
+    if getattr(args, 'fetch', False):
+        print_banner('Fetching', args.seed)
+        try:
+            seed.fetch()
+        except Exception as exc:  # noqa: BLE001
+            report(exc, f'Errors fetching {args.seed}')
+            logger.info('%s; checking the seed:', ERROR_HINT)
+            command_doctor(Namespace(seed=args.seed, repair=False))
+            return False
+        logger.info('%sFinished fetching %s%s%s', Bcolors.OKBLUE, Bcolors.OKGREEN, args.seed, Bcolors.ENDC)
+    if getattr(args, 'process', False):
+        print_banner('Processing', args.seed)
+        errors = seed.process_dats(fltr=getattr(args, 'filter', None), actions_to_execute=args.actions)
+        logger.info('%sFinished processing %s%s%s', Bcolors.OKBLUE, Bcolors.OKGREEN, args.seed, Bcolors.ENDC)
+        if errors:
+            logger.error('Errors processing %s: %i dats failed (see the lines marked Error). %s',
+                         args.seed, errors, ERROR_HINT)
+            return False
+    return True
+
+
 def command_seed(args: Namespace) -> None:
     """Commands with the seed (must be installed)."""
     command_seed_parse_actions(args)
     if args.seed == 'all':
-        command_seed_all(args, command_seed)
-        sys.exit(0)
+        failed = command_seed_all(args, run_seed)
+        if failed:
+            logger.error('Seeds with errors: %s', ', '.join(failed))
+        sys.exit(1 if failed else 0)
     if getattr(args, 'details', False):
         command_seed_details(args)
-    else:
-        seed = Seed(name=args.seed)
-        if getattr(args, 'fetch', False):
-            message = f'{Bcolors.OKCYAN}Fetching seed {Bcolors.OKGREEN}{args.seed}{Bcolors.ENDC}'
-            print('='*(len(message)-14))
-            print(message)
-            print('-'*(len(message)-14))
-            if seed.fetch():
-                print(f'Errors fetching {Bcolors.FAIL}{args.seed}{Bcolors.ENDC}')
-                print('Please enable logs for more information or use -v parameter')
-                command_doctor(args)
-                sys.exit(1)
-            print(f'{Bcolors.OKBLUE}Finished fetching {Bcolors.OKGREEN}{args.seed}{Bcolors.ENDC}')
-        if getattr(args, 'process', False):
-            message = f'{Bcolors.OKCYAN}Processing seed {Bcolors.OKGREEN}{args.seed}{Bcolors.ENDC}'
-            print('='*(len(message)-14))
-            print(message)
-            print('-'*(len(message)-14))
-            if seed.process_dats(fltr=getattr(args, 'filter', None), actions_to_execute=args.actions):
-                print(f'Errors processing {Bcolors.FAIL}{args.seed}{Bcolors.ENDC}')
-                print('Please enable logs for more information or use -v parameter')
-                command_doctor(args)
-                sys.exit(1)
-            print(f'{Bcolors.OKBLUE}Finished processing {Bcolors.OKGREEN}{args.seed}{Bcolors.ENDC}')
+    elif not run_seed(args):
+        sys.exit(1)
+
+
+def target_config_file(args: Namespace) -> Path:
+    """``./.datosorc`` with -l/--local, else the user config file."""
+    return Path.cwd() / '.datosorc' if getattr(args, 'local', False) else paths.config_file()
 
 
 def command_config_save(args: Namespace) -> None:
     """Save config to file."""
-    config_file = Path('~/.config/datoso/datoso.config').expanduser() \
+    config_file = paths.config_file() \
         if args.directory == '~' \
         else Path.cwd() / '.datosorc'
     with open(config_file, 'w', encoding='utf-8') as file:
         config.write(file)
-    print(f'Config saved to {Bcolors.OKGREEN}{config_file}{Bcolors.ENDC}')
+    logger.info('Config saved to %s', config_file)
 
 
 def command_config_set(args: Namespace) -> None:
@@ -170,20 +253,17 @@ def command_config_set(args: Namespace) -> None:
     myconfig = args.set[0].split('.')
     expected_config_array_len = 2
     if len(myconfig) != expected_config_array_len:
-        print(f'{Bcolors.FAIL}Invalid config key, must be in <SECTION>.<Option> format. {Bcolors.ENDC}')
+        logger.error('Invalid config key %s, must be in <SECTION>.<Option> format', args.set[0])
         sys.exit(1)
     if myconfig[1] not in config[myconfig[0]]:
-        print(f'{Bcolors.WARNING}Config option not found in curent config file. {Bcolors.ENDC}')
-        print(f'{Bcolors.WARNING}Do you want to continue? {Bcolors.ENDC}')
+        logger.warning('Config option not found in current config file.')
+        print('Do you want to continue?')
         if input('y/n: ').lower() != 'y':
             sys.exit(1)
 
     newconfig = configparser.ConfigParser(comment_prefixes='/', allow_no_value=True)
     newconfig.optionxform = lambda option: option
-    if getattr(args, 'local', False):
-        file = Path.cwd() / '.datosorc'
-    else:
-        file = Path('~/.config/datoso/datoso.config').expanduser()
+    file = target_config_file(args)
     newconfig.read(file)
     if not newconfig.has_section(myconfig[0]):
         newconfig.add_section(myconfig[0])
@@ -191,11 +271,9 @@ def command_config_set(args: Namespace) -> None:
     with open(file, 'w', encoding='utf-8') as file:
         newconfig.write(file)
     if getattr(args, 'global', False):
-        print(f'{Bcolors.OKGREEN}Global config {Bcolors.OKCYAN}{myconfig[0]}.{myconfig[1]}{Bcolors.OKGREEN} '
-            f'set to {Bcolors.OKBLUE}{args.set[1]}{Bcolors.ENDC}')
+        logger.info('Global config %s.%s set to %s', myconfig[0], myconfig[1], args.set[1])
     else:
-        print(f'{Bcolors.OKGREEN}Local Config {Bcolors.OKCYAN}{myconfig[0]}.{myconfig[1]}{Bcolors.OKGREEN} '
-            f'set to {Bcolors.OKBLUE}{args.set[1]}{Bcolors.ENDC}')
+        logger.info('Local Config %s.%s set to %s', myconfig[0], myconfig[1], args.set[1])
 
 
 def command_config_get(args: Namespace) -> None:
@@ -203,33 +281,29 @@ def command_config_get(args: Namespace) -> None:
     myconfig = args.get.split('.')
     expected_config_array_len = 2
     if len(myconfig) != expected_config_array_len:
-        print(myconfig)
-        print(f'{Bcolors.FAIL}Invalid config key, must be in <SECTION>.<Option> format. {Bcolors.ENDC}')
+        logger.error('Invalid config key %s, must be in <SECTION>.<Option> format', args.get)
         sys.exit(1)
 
     newconfig = None
     if getattr(args, 'local', False) or getattr(args, 'global', False):
         newconfig = configparser.ConfigParser(comment_prefixes='/', allow_no_value=True)
         newconfig.optionxform = lambda option: option
-        if getattr(args, 'local', False):
-            file = Path.cwd() / '.datosorc'
-        else:
-            file = Path('~/.config/datoso/datoso.config').expanduser()
+        file = target_config_file(args)
         newconfig.read(file)
 
         if newconfig and myconfig[0] in newconfig and myconfig[1] in newconfig[myconfig[0]]:
-            print(f'{Bcolors.WARNING}Configuration found in {file}{Bcolors.ENDC}')
+            logger.info('Configuration found in %s', file)
             print(f'{Bcolors.OKGREEN}{myconfig[0]}.{myconfig[1]}{Bcolors.ENDC} = ', end='')
             print(newconfig[myconfig[0]][myconfig[1]])
             return
 
     if myconfig[1] not in config[myconfig[0]]:
-        print(f'{Bcolors.FAIL}Invalid config option. {Bcolors.ENDC}')
+        logger.error('Invalid config option %s', args.get)
         sys.exit(1)
 
     if getattr(args, 'local', False) or getattr(args, 'global', False):
-        print(f'{Bcolors.WARNING}Configuration not found in {file}{Bcolors.ENDC}')
-        print('Showing current configuration')
+        logger.warning('Configuration not found in %s', file)
+        logger.info('Showing current configuration')
     print(f'{Bcolors.OKGREEN}{myconfig[0]}.{myconfig[1]}{Bcolors.ENDC} = ', end='')
     print(config[myconfig[0]][myconfig[1]])
 
@@ -237,34 +311,46 @@ def command_config_get(args: Namespace) -> None:
 def command_config_rules_update(args: Namespace) -> None:
     """Update rules from google sheet."""
     from datoso.database.seeds import dat_rules
-    print('Updating rules')
+    logger.info('Updating rules')
     try:
-        dat_rules.import_dats()
-        print('Rules updated')
+        target = dat_rules.import_dats(bundled=getattr(args, 'bundled', False))
+        logger.info('Rules updated: %s', target)
     except Exception as exc:  # noqa: BLE001
-        print(f'{Bcolors.FAIL}Error updating rules{Bcolors.ENDC}')
-        print(exc)
-        print('Please enable logs for more information or use -v parameter')
+        report(exc, 'Error updating rules')
+        logger.info(ERROR_HINT)
         command_doctor(args)
 
 
 def command_config_mia_update(args: Namespace) -> None:
     """Update rules from google sheet."""
     from datoso.database.seeds import mia
-    print('Updating MIA')
+    logger.info('Updating MIA')
     try:
-        mia.import_mias()
-        print('MIA updated')
+        target = mia.import_mias(bundled=getattr(args, 'bundled', False))
+        logger.info('MIA updated: %s', target)
     except Exception as exc:  # noqa: BLE001
-        print(f'{Bcolors.FAIL}Error updating MIA{Bcolors.ENDC}')
-        print(exc)
-        print('Please enable logs for more information or use -v parameter')
+        report(exc, 'Error updating MIA')
+        logger.info(ERROR_HINT)
         command_doctor(args)
 
 def command_config_path(_: Namespace) -> None:
-    """Get path from config."""
-    path = Path(config.get('PATHS.DatosoPath')) / config.get('PATHS.DatabaseFile')
-    print(path)
+    """Print where datoso keeps its files."""
+    locations = [('config', paths.config_file()), ('database', paths.database_file()), ('log', paths.log_file()),
+                 ('downloads', paths.download_dir()),
+                 *((name, paths.reference_file(name)) for name in ('systems.json', 'mia.json'))]
+    for label, path in locations:
+        print(f'{label + ":":<14}{path}')
+    for old, new in paths.legacy_moves():
+        logger.warning('pre-2.0 location in use: %s (move it to %s with datoso config --migrate)', old, new)
+
+
+def command_config_migrate(_: Namespace) -> None:
+    """Move the pre-2.0 default database and downloads to the XDG locations."""
+    moved = paths.migrate_legacy()
+    for old, new in moved:
+        logger.info('Moved %s to %s', old, new)
+    if not moved:
+        logger.info('Nothing to move: no pre-2.0 default location is in use')
 
 
 def command_config(args: Namespace) -> None:
@@ -281,6 +367,8 @@ def command_config(args: Namespace) -> None:
         command_config_mia_update(args)
     elif args.path:
         command_config_path(args)
+    elif getattr(args, 'migrate', False):
+        command_config_migrate(args)
     else:
         config_dict = {s:dict(config.items(s)) for s in config.sections()}
         print(json.dumps(config_dict, indent=4))
@@ -299,18 +387,17 @@ def command_doctor(args: Namespace) -> None:
     if getattr(args, 'seed', False):
         seed = check_seed(args.seed)
         if not seed:
-            print(f'Module Seed {Bcolors.FAIL}  - {Bcolors.BOLD}{args.seed}{Bcolors.ENDC} not found')
+            logger.error('Seed module %s not found', args.seed)
             sys.exit(1)
         seed = seed if args.seed.startswith('datoso_seed_') else f'datoso_seed_{args.seed}'
         seeds = {seed: None}
     else:
         seeds = installed_seeds()
     for seed, module in seeds.items():
-        print(f'Checking seed {Bcolors.OKCYAN}{seed}{Bcolors.ENDC}')
+        logger.info('Checking seed %s%s%s', Bcolors.OKCYAN, seed, Bcolors.ENDC)
         check_module(seed, module, repair=args.repair)
 
 def command_log(_) -> None:  # noqa: ANN001
     """Display the contents of the log file."""
-    log_path = parse_path(config.get('PATHS','DatosoPath', fallback='~/.datoso'))
-    logfile = log_path / config['LOG'].get('LogFile', 'datoso.log')
+    logfile = paths.log_file()
     os.system(f'cat {logfile}') # noqa: S605

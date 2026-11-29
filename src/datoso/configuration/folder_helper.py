@@ -1,8 +1,8 @@
 """Helper class to manage the folders of the project."""
 from pathlib import Path
 
-from datoso.configuration import config
-from datoso.helpers.file_utils import parse_path, remove_path
+from datoso.configuration import paths
+from datoso.helpers.file_utils import remove_path
 
 
 class Folders:
@@ -16,7 +16,7 @@ class Folders:
 
     def __init__(self, seed: str, extras: list | None=None) -> None:
         """Initialize the folders."""
-        self.base = parse_path(config['PATHS'].get('DownloadPath'))
+        self.base = paths.download_dir()
         self.download = Path(self.base) / seed
         self.dats = Path(self.download) / 'dats'
         self.backup = Path(self.download) / 'backup'

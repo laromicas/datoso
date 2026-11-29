@@ -1,12 +1,14 @@
 """Seed the database with Systems."""
 import json
+import logging
 from pathlib import Path
 
 import requests
 
-from datoso import ROOT_FOLDER
-from datoso.configuration import config
+from datoso.configuration import config, paths
 from datoso.database.models import System
+
+logger = logging.getLogger(__name__)
 
 fields = [
     'company',
@@ -41,10 +43,12 @@ def get_systems() -> list:
     return systems
 
 
-def import_dats() -> None:
-    """Seed the database with Systems."""
+def import_dats(*, bundled: bool = False) -> Path:
+    """Download the systems, save them (user copy, or the package's with ``bundled``) and seed the database."""
     systems = get_systems()
-    with open(Path(ROOT_FOLDER,'systems.json'), 'w', encoding='utf-8') as file:
+    target = paths.reference_target('systems.json', bundled=bundled)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(target, 'w', encoding='utf-8') as file:
         json.dump(systems, file, indent=4)
     System.truncate()
     for system in systems:
@@ -53,13 +57,13 @@ def import_dats() -> None:
             row.save()
             row.flush()
         except Exception as e:  # noqa: BLE001
-            print(f'Error importing system: {system}', e)
-            print(e)
+            logger.warning('Error importing system %s: %s', system, e)
+    return target
 
 
 def init() -> None:
     """Seed the database with Systems."""
-    with open(Path(ROOT_FOLDER,'systems.json'), encoding='utf-8') as file:
+    with open(paths.reference_file('systems.json'), encoding='utf-8') as file:
         systems = json.load(file)
     for system in systems:
         row = System.from_dict(system)

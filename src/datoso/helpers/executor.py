@@ -5,6 +5,8 @@ This module provides a wrapper for subprocess.Popen to execute commands.
 import logging
 from subprocess import PIPE, CalledProcessError, Popen
 
+logger = logging.getLogger(__name__)
+
 
 class Command:
     """Subprocess wrapper."""
@@ -27,4 +29,4 @@ class Command:
                 raise CalledProcessError(return_code, args)
 
         for output in execute(args):
-            logging.info(output)
+            logger.info('%s', output.rstrip('\n'))

@@ -1,4 +1,5 @@
 """List all installed seeds."""
+import pkgutil
 from enum import Enum
 from pydoc import locate
 from types import ModuleType
@@ -20,7 +21,6 @@ def get(plugin: str, module: str, plugin_type: str) -> ModuleType:
 
 def installed(plugin_type: str) -> dict:
     """List all installed plugins."""
-    import pkgutil
     return {
         name: __import__(name)
         for finder, name, ispkg
@@ -40,6 +40,11 @@ def get_seed(seed: str, module: str | None=None) -> ModuleType:
 def installed_seeds() -> dict:
     """List all installed seeds."""
     return installed(PluginType.SEED.value)
+
+def seed_names() -> list[str]:
+    """Installed seed names (``nointro``, ...) without importing them."""
+    prefix = f'{__app_name__}_{PluginType.SEED.value}_'
+    return sorted({name.removeprefix(prefix) for _, name, _ in pkgutil.iter_modules() if name.startswith(prefix)})
 
 def seed_description(seed: str) -> str:
     """Get the description of a seed."""

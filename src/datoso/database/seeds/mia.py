@@ -4,8 +4,7 @@ from pathlib import Path
 
 import requests
 
-from datoso import ROOT_FOLDER
-from datoso.configuration import config
+from datoso.configuration import config, paths
 
 fields = [
     'system',
@@ -35,16 +34,18 @@ def get_mia() -> dict:
     return mias
 
 
-def import_mias() -> None:
-    """Seed the database with mia."""
-    # pylint: disable=protected-access
+def import_mias(*, bundled: bool = False) -> Path:
+    """Download the MIA list and save it (user copy, or the package's with ``bundled``)."""
     mias = get_mia()
-    with open(Path(ROOT_FOLDER,'mia.json'), 'w', encoding='utf-8') as file:
+    target = paths.reference_target('mia.json', bundled=bundled)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(target, 'w', encoding='utf-8') as file:
         json.dump(mias, file, indent=4)
+    return target
 
 
 def get_mias() -> dict:
     """Seed the database with mia."""
     # pylint: disable=protected-access
-    with open(Path(ROOT_FOLDER,'mia.json'), encoding='utf-8') as file:
+    with open(paths.reference_file('mia.json'), encoding='utf-8') as file:
         return json.load(file)

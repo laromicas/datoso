@@ -1,8 +1,26 @@
 """File utils."""
 import os
 import shutil
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
+from typing import IO
+
+
+@contextmanager
+def atomic_open(path: str | Path, mode: str = 'w', **kwargs: object) -> Iterator[IO]:
+    """Open ``path`` for writing through a temporary file that replaces it only when complete.
+
+    A write that is interrupted (an error, or the process stopped) leaves the previous file untouched.
+    """
+    path = Path(path)
+    temporary = path.with_name(f'{path.name}.datoso-tmp')
+    try:
+        with temporary.open(mode, **kwargs) as file:
+            yield file
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def copy_path(origin: str | Path, destination: str | Path) -> None:

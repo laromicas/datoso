@@ -23,6 +23,7 @@ def processed(monkeypatch, tmp_path):
 
     monkeypatch.setattr(seed_module, 'Processor', RecordingProcessor)
     monkeypatch.setattr(seed_module, 'parse_path', lambda _path: tmp_path)
+    monkeypatch.setattr(seed_module.paths, 'download_dir', lambda: tmp_path)
     monkeypatch.setattr(Seed, 'process_action', lambda _self, _processor: [])
     monkeypatch.setattr(Seed, 'get_prefix', lambda _self, _name: 'seed')
 
@@ -85,3 +86,25 @@ def test_decision_uses_the_unfiltered_actions(processed, dats):  # noqa: ARG001
 )
 def test_loads_directories(actions, expected):
     assert Seed.loads_directories(actions) is expected
+
+
+def test_dat_destination_expands_home(monkeypatch, tmp_path):
+    folders: list[str] = []
+
+    class RecordingProcessor:
+        def __init__(self, *, seed, file, actions) -> None:  # noqa: ARG002
+            folders.extend(action['folder'] for action in actions if action['action'] == 'Copy')
+
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setattr(seed_module, 'Processor', RecordingProcessor)
+    monkeypatch.setattr(Seed, 'process_action', lambda _self, _processor: [])
+    monkeypatch.setattr(Seed, 'get_prefix', lambda _self, _name: 'seed')
+    monkeypatch.setattr(Seed, 'get_actions', lambda self: setattr(self, 'actions', {
+        '{dat_origin}': [{'action': 'LoadDatFile', '_class': XMLDatFile}, {'action': 'Copy', 'folder': '{dat_destination}'}],
+    }))
+    monkeypatch.setitem(seed_module.config['PATHS'], 'DownloadPath', str(tmp_path / 'download'))
+    monkeypatch.setitem(seed_module.config['PATHS'], 'DatPath', '~/DatRoot')
+    (tmp_path / 'download' / 'seed' / 'dats').mkdir(parents=True)
+    (tmp_path / 'download' / 'seed' / 'dats' / 'A.dat').write_text('')
+    Seed(name='testseed').process_dats()
+    assert folders == [str(tmp_path / 'DatRoot')]

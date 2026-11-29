@@ -30,8 +30,8 @@ class Base:
         self._table = self._DB.DB.table(self._table_name)
 
     def check_init(self) -> None:
-        """Check if the database is initialized."""
-        if not self._DB:
+        """Connect to the database if not yet (dataclass models like ``Dat`` skip ``Base.__init__``)."""
+        if not self._DB or self._table is None:
             self.db_init()
 
     def get_one(self) -> Document | list | None:
@@ -94,19 +94,31 @@ class Base:
 
     def update(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         """Update a record."""
+        self.check_init()
         self._table.update(*args, **kwargs)
 
     def remove(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         """Remove a record."""
+        self.check_init()
         self._table.remove(*args, **kwargs)
 
     def flush(self) -> None:
         """Flush the database."""
+        self.check_init()
         self._table.storage.flush()
 
     def get_db(self) -> TinyDB:
         """Get the database."""
         return self._DB
+
+
+def parents_of(value: object) -> list[str]:
+    """Return a DAT's parents as a list: a pre-2.0 string is one parent, ``None``/empty none."""
+    if not value:
+        return []
+    if isinstance(value, list | tuple):
+        return [item for item in value if item]
+    return [value]
 
 
 @dataclass_json
@@ -130,7 +142,8 @@ class Dat(Base):
     static_path: str | None = None
     status: str | None = None
     automerge: bool | None = None
-    parent: str | None = None
+    parent: list[str] | str | None = None  # a list since 2.0; a pre-2.0 string is one parent (parents_of)
+    reprocess: bool | None = None  # copy it again on the next --process, even if unchanged
 
     def query(self) -> QueryInstance:
         """Query to update or load a record."""
@@ -143,6 +156,7 @@ class Dat(Base):
 
     def remove(self, **kwargs) -> None:  # noqa: ANN003
         """Remove a record."""
+        self.check_init()
         self._table.remove(**kwargs)
 
 

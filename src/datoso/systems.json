@@ -580,6 +580,15 @@
         "system_type": "Video"
     },
     {
+        "company": null,
+        "system": "EggmanFruitMachines",
+        "override": {
+            "system": "Fruit",
+            "suffix": "EggmanPrivate"
+        },
+        "system_type": "Arcade"
+    },
+    {
         "company": "Emerson",
         "system": "Arcadia 2001",
         "system_type": "Console"
@@ -853,6 +862,26 @@
     {
         "company": "Konami",
         "system": "System GV",
+        "system_type": "Arcade"
+    },
+    {
+        "company": null,
+        "system": "LinuxLoader",
+        "override": {
+            "company": "Sega",
+            "system": "Lindbergh",
+            "suffix": "LinuxLoader"
+        },
+        "system_type": "Arcade"
+    },
+    {
+        "company": null,
+        "system": "Linux Loader Collection",
+        "override": {
+            "company": "Sega",
+            "system": "Lindbergh",
+            "suffix": "LinuxLoader"
+        },
         "system_type": "Arcade"
     },
     {
