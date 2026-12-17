@@ -27,7 +27,7 @@ from datoso.helpers.download import (
 # Mock config and logging at the module level for simplicity,
 # assuming they are imported as 'config' and 'logging' (or 'logger') in download.py
 config_patcher = mock.patch('datoso.helpers.download.config')
-logging_patcher = mock.patch('datoso.helpers.download.logging') # Used by UrllibDownload for exceptions
+logging_patcher = mock.patch('datoso.helpers.download.logger') # Used by UrllibDownload for exceptions
 
 # The file uses 'from venv import logger' which seems incorrect.
 # It should likely be 'from datoso.configuration import logger' or 'import logging; logger = logging.getLogger(...)'
@@ -137,7 +137,7 @@ class TestUrllibDownload(unittest.TestCase):
         result = downloader_instance.download(url, "local_dir", filename_from_headers=True)
 
         self.assertIsNone(result)
-        self.mock_logging.exception.assert_any_call('Error downloading %s', url)
+        self.mock_logging.exception.assert_any_call('Error downloading %s (headers: %s)', url, None)
 
     @mock.patch('datoso.helpers.download.urllib.request.urlretrieve', side_effect=Exception("Mocked General Exception"))
     def test_urllib_download_general_exception_handling(self, mock_urlretrieve):
@@ -148,7 +148,7 @@ class TestUrllibDownload(unittest.TestCase):
         result = downloader_instance.download(url, "local_dir", filename_from_headers=True)
 
         self.assertIsNone(result)
-        self.mock_logging.exception.assert_any_call('Error downloading %s', url)
+        self.mock_logging.exception.assert_any_call('Error downloading %s (headers: %s)', url, None)
 
 
 class TestPopenDownloadBase(unittest.TestCase):

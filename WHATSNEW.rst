@@ -1,3 +1,90 @@
+release 2.0.0 (breaking change)
+- CLI moved from argparse to typer: rich help, -h on every command, shell completion (--install-completion)
+- Seed args.py contract changed: seed_args(parser)/post_parser(args) removed; seeds declare OPTIONS (SeedOption),
+  and may add typer options (seed_options) and sub-commands (commands). Old seeds are listed as broken until upgraded
+- Multi-value options take a comma list or a repeated flag (-i a,b or -i a -i b); space-separated values no longer work
+- Abbreviated long options (--proc for --process) are no longer accepted
+- Global flags work before or after the command; new -q/--quiet, --no-color and --logging
+- Seeds are imported only when used, and a broken seed no longer breaks the whole CLI
+- Seed flags only change config when given (fbneo --fetch-full/--source used to always overwrite it)
+- Fixed: ~ in PATHS.DatPath is now expanded (processing used to copy into a literal ./~ folder under the current
+  directory, and import refused it); delete any stray ./~ folder and re-run --process to fix stored paths
+- Fixed: marking MIAs (ProcessMissingInAction, dat --mark-mias) crashed with KeyError: 'game'
+- Fixed: seed rules honour case_sensitive; the short operator ne is only not-equals (not_ends_with is now nw);
+  re/nr no longer crash on a missing header key
+- Dedupe matches on sha256, sha1, md5 or crc (strongest shared hash; all shared hashes and size must agree), so
+  CRC/MD5-only DATs are deduped too; CRC-only matches against a parent are kept with a warning unless enabled
+  (deduper --crc-only or PROCESS.DedupeCrcOnly = true)
+- dat --find works as documented: several conditions joined by ';', operators =, != and ~= (regex, case-insensitive)
+- Seed errors: seeds raise SeedFetchError / SeedProcessError (datoso.errors); a failed fetch shows the message, runs
+  doctor and exits 1; failed DATs are counted and exit 1; datoso all continues past a failing seed
+- import: also .xml DATs; non-DAT files are skipped; a directory DAT is imported once as its folder; a failing
+  file no longer stops the import, which ends with a summary (exit 1 on errors)
+- Files follow XDG by default: database and downloads in $XDG_DATA_HOME/datoso, log in $XDG_STATE_HOME/datoso,
+  config in $XDG_CONFIG_HOME/datoso (config --save/--set now honour it). PATHS.DatosoPath/LogPath/DownloadPath still
+  win. Pre-2.0 default locations (~/.config/datoso, ~/.datoso/dats) keep working; datoso config --migrate moves them,
+  and datoso config -p shows where everything is
+- config --rules-update / --mia-update write a user copy (DatosoPath or $XDG_DATA_HOME/datoso) instead of the
+  installed package; datoso reads it when present, else the bundled copy
+- deduper: --dry-run lists the roms it would remove and writes nothing; when nothing is removed no file is touched
+  (it used to rewrite the input even with -o); unloadable files give a one-line error
+- Packaging: setuptools 84, automatic package discovery (setup.cfg removed), SPDX license metadata
+- New extras: datoso[eggman] and datoso[lostlevel] (both also in datoso[all]), and datoso[private] (not in all)
+- Docker: compose sets PATHS.* (the DATOSO.* variables had no effect), the venv moved to /opt/venv so the
+  /datoso mount no longer hides it, and stale settings (FBNEO, old Google Sheets URL, default PREFIXES) were removed
+- Messages are logged, program output is printed: status, warnings and errors go to stderr (and the log file with
+  --logging), data (dat tables, config dump/--get, seed listings) stays on stdout, so redirecting a command keeps only
+  the data. -q now hides status lines and shows only warnings, errors and program output; warnings are yellow and
+  errors red; a log line during processing starts on its own line
+- Dedupe (deduper, AutoMerge, Deduplicate) works for ClrMamePro and DOSCenter DATs as child or parent, in any mix with
+  XML; the result is written back in the DAT's own format (unchanged lines kept byte for byte). Their parser is now
+  line based: DOSCenter file entries are read (they were ignored), names with spaces, parentheses or quotes work, and
+  header values lose stray leading spaces (TDC's date changes once, so its next process copies it again). Games without
+  ROMs (disk-only) are no longer dropped when a DAT is deduped
+- datoso dat opens a full-screen browser of the dats on a terminal (-f/-d set its filter, --details opens the
+  form), unless an action or printed output is asked for: --no-interactive, -o/--output table|json|csv (json/csv
+  export every field unless --fields), --fields or --only-names; piped, it prints. Browser: filter by text or --find
+  syntax, see a dat's details, and edit it in a keyboard-driven form (e or Enter): status, automerge, parent
+  (another dat picked from the list, or a .dat/.xml file or folder; checked before saving) and static path.
+  ctrl+s saves, ctrl+down/up save and edit the next/previous dat, Esc cancels. New dependency: textual
+- A dedupe that removes roms marks the DAT: <automerged>/<datoso> in XML headers, a "datoso:" segment in the
+  ClrMamePro/DOSCenter comment, with the original's size/CRC32/SHA1. The dat browser uses it: turning automerge off or
+  changing a parent offers to restore the original (found in the download or the seed's backup zips), or warns and
+  marks the DAT to be copied again (new reprocess field) on the next --process; turning them on offers to dedupe now
+- import: a directory DAT class can name its root folder (DirMultiDatFile.root_of), for DATs nested in sub-folders
+- A directory DAT class can set copy_contents to put its contents straight into its path (which must end with a
+  suffix from the systems data, since that folder is replaced on updates)
+- A DAT can have several parents: parent is a list (a pre-2.0 string is still read as one parent and saved back as a
+  list). dat --set/--unset are repeatable (--set parent=a --set parent=b), --set parent[1]=c / --unset parent[1] change
+  one entry, deduper -p can be repeated, and the browser's parent picker checks several DATs with space
+- DATs are saved atomically (a stopped save keeps the previous file). The dat browser shows restores/dedupes running in
+  the background in its title bar (now visible: the filter no longer covers it), and quitting while one runs warns
+  first; quitting anyway stops it and marks the DAT to be processed again
+- New global --debug flag (COMMAND.Debug): core only sets it, each seed decides what it does (nointro pauses on fetch
+  errors and asks to continue, retry or stop)
+- Fixed: AutoMergeEnabled / ParentMergeEnabled add AutoMerge / Deduplicate to every pipeline of a seed, not only
+  while the first one lacked them
+
+release 1.3.0
+- Processing skips sub-folders unless the loader takes directories
+- DownloadProgress bars for fetches
+- System rules and dedupe for directory DATs (e.g. TeknoParrot)
+- Updated dependencies
+
+release 1.2.0
+- Deduper works with directory DATs and with non-game DATs
+- More tolerant reading of non-standard XML DATs found in the wild
+- Updated systems
+
+release 1.1.1
+- Unit tests, run on every PR; README badges
+- import: -i/--ignore option; config: -p/--path option
+- Process shows the Overwritten status
+- Better XML vs ClrMamePro detection in rules; expanded DatFileTypes
+- DatFile to CSV conversion
+- Replaced pkg_resources with packaging.version
+- Fixed a requirements regression; updated MIA and systems
+
 release 1.1.0
 - Extracted FileUtils to a separate module (breaking change)
 - Production Stable (forgot to change this a long time ago)

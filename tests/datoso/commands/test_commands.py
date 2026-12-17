@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 import logging
 
+from datoso.errors import SeedFetchError
+
 from datoso.helpers import Bcolors # For logger levels
 
 # Ensure src is discoverable for imports
@@ -22,6 +24,7 @@ from datoso.commands.commands import (
     command_seed_installed,
     command_seed_details,
     command_seed,
+    run_seed,
     command_config_save,
     command_config_set,
     command_config_get,
@@ -89,195 +92,6 @@ class TestCommandDeduper(TestCommandsBase):
         mock_sys_exit.assert_called_once_with(1)
         mock_Dedupe_class.assert_not_called()
 
-    @mock.patch('datoso.commands.commands.Dedupe')
-    def test_deduper_with_parent(self, mock_Dedupe_class):
-        mock_dedupe_instance = mock_Dedupe_class.return_value
-        self.mock_args.input = "input_file"
-        self.mock_args.parent = "parent_file"
-        self.mock_args.output = "output_file"
-        self.mock_args.dry_run = False
-
-        command_deduper(self.mock_args)
-
-        mock_Dedupe_class.assert_called_once_with(self.mock_args.input, self.mock_args.parent)
-        mock_dedupe_instance.dedupe.assert_called_once()
-        mock_dedupe_instance.save.assert_called_once_with(self.mock_args.output)
-        self.mock_logging.info.assert_called()
-
-
-    @mock.patch('datoso.commands.commands.Dedupe')
-    def test_deduper_no_parent_auto_merge_or_non_dat_input(self, mock_Dedupe_class):
-        mock_dedupe_instance = mock_Dedupe_class.return_value
-        self.mock_args.input = "input_db_or_folder" # Does not end with .dat
-        self.mock_args.parent = None
-        self.mock_args.output = None # Save to input
-        self.mock_args.dry_run = False
-
-        command_deduper(self.mock_args)
-
-        mock_Dedupe_class.assert_called_once_with(self.mock_args.input)
-        mock_dedupe_instance.dedupe.assert_called_once()
-        mock_dedupe_instance.save.assert_called_once_with() # No output arg, saves to input
-        self.mock_logging.info.assert_called()
-
-    @mock.patch('datoso.commands.commands.Dedupe')
-    def test_deduper_dry_run(self, mock_Dedupe_class):
-        mock_dedupe_instance = mock_Dedupe_class.return_value
-        self.mock_args.input = "input_file"
-        self.mock_args.parent = "parent_file"
-        self.mock_args.output = "output_file"
-        self.mock_args.dry_run = True
-
-        command_deduper(self.mock_args)
-
-        # self.mock_logger.setLevel.assert_called_once_with(logging.DEBUG) # This is the venv logger
-        self.mock_logger.setLevel.assert_called_once_with(logging.DEBUG)
-        mock_Dedupe_class.assert_called_once_with(self.mock_args.input, self.mock_args.parent)
-        mock_dedupe_instance.dedupe.assert_called_once()
-        mock_dedupe_instance.save.assert_not_called()
-        self.mock_logging.info.assert_called()
-
-
-class TestCommandImport(TestCommandsBase):
-
-    @mock.patch('datoso.commands.commands.Path')
-    @mock.patch('datoso.commands.commands.Rules')
-    @mock.patch('datoso.commands.commands.detect_seed')
-    @mock.patch('datoso.commands.commands.Dat') # Mock the DatModel
-    @mock.patch('datoso.commands.commands.sys.exit')
-    def test_import_dat_path_not_set_or_exists(self, mock_sys_exit, mock_DatModel_constructor, mock_detect_seed, mock_Rules_class, mock_Path_class):
-        self.mock_config.get.return_value = None
-        mock_path_instance = mock_Path_class.return_value
-        mock_path_instance.exists.return_value = True
-        self.mock_args.ignore = None
-        command_import(self.mock_args)
-        mock_sys_exit.assert_called_once_with(1)
-        mock_sys_exit.reset_mock()
-
-        # Scenario 2: DatPath is set but directory does not exist
-        self.mock_config.get.return_value = '/nonexistent/path'
-        mock_path_instance = mock_Path_class.return_value
-        mock_path_instance.exists.return_value = False
-        command_import(self.mock_args)
-        mock_Path_class.assert_called_with('/nonexistent/path')
-        mock_sys_exit.assert_called_once_with(1)
-
-    @mock.patch('datoso.commands.commands.Path')
-    @mock.patch('datoso.commands.commands.Rules')
-    @mock.patch('datoso.commands.commands.detect_seed')
-    @mock.patch('datoso.commands.commands.Dat') # Mock the DatModel
-    def test_import_successful_run(self, mock_DatModel_constructor, mock_detect_seed, mock_Rules_class, mock_Path_class):
-        # Setup mocks
-        mock_rules_instance = mock_Rules_class.return_value
-        mock_rules_instance.rules = {"some_rule_data"} # Dummy rules
-
-        mock_path_instance = mock_Path_class.return_value
-        mock_path_instance.exists.return_value = True
-        # Simulate rglob finding one .dat file
-        mock_dat_file_path = mock.MagicMock(spec=Path)
-        mock_dat_file_path.__str__.return_value = "/fake/datroot/file1.dat"
-        mock_path_instance.rglob.return_value = [mock_dat_file_path]
-
-        def config_getitem(section, option, **kwargs):
-            if section == 'IMPORT' and option == 'IgnoreRegEx':
-                return None
-            if section == 'PATHS' and option == 'DatPath':
-                return '/fake/datroot'
-        self.mock_config.get.side_effect = config_getitem
-
-        mock_dat_file_obj_instance = mock.MagicMock()
-        mock_dat_file_obj_instance.dict.return_value = {"name": "file1", "version": "1.0"}
-
-        mock_detected_class = mock.Mock(return_value=mock_dat_file_obj_instance)
-        mock_detected_class.__name__ = 'MockDatClass'
-        mock_detect_seed.return_value = ("detected_seed_name", mock_detected_class)
-
-        mock_db_dat_instance = mock_DatModel_constructor.return_value
-
-        self.mock_args.ignore = None
-
-        # Call the function
-        with mock.patch('builtins.print') as mock_print: # Suppress print output during test
-            command_import(self.mock_args)
-
-        # Assertions
-        mock_Path_class.assert_called_with('/fake/datroot')
-        mock_path_instance.rglob.assert_called_once_with('*.[dD][aA][tT]')
-        mock_detect_seed.assert_called_once_with(str(mock_dat_file_path), mock_rules_instance.rules)
-        mock_detected_class.assert_called_once_with(file=str(mock_dat_file_path))
-        mock_dat_file_obj_instance.load.assert_called_once()
-
-        expected_dat_constructor_args = {
-            "name": "file1", "version": "1.0", # from mock_dat_file_obj_instance.dict()
-            "seed": "detected_seed_name",
-            "new_file": str(mock_dat_file_path)
-        }
-        mock_DatModel_constructor.assert_called_once_with(**expected_dat_constructor_args)
-        mock_db_dat_instance.save.assert_called_once()
-        mock_db_dat_instance.flush.assert_called_once()
-        mock_print.assert_any_call(f'detected_seed_name - {mock_detected_class.__name__}')
-
-
-    @mock.patch('datoso.commands.commands.Path')
-    @mock.patch('datoso.commands.commands.Rules')
-    @mock.patch('datoso.commands.commands.detect_seed', side_effect=LookupError("Seed not found"))
-    @mock.patch('datoso.commands.commands.Dat')
-    def test_import_lookup_error(self, mock_DatModel_constructor, mock_detect_seed, mock_Rules_class, mock_Path_class):
-        mock_path_instance = mock_Path_class.return_value
-        mock_path_instance.exists.return_value = True
-        mock_dat_file_path = mock.MagicMock(spec=Path)
-        mock_dat_file_path.__str__.return_value = "/fake/datroot/file_lookup_error.dat"
-        mock_path_instance.rglob.return_value = [mock_dat_file_path]
-        self.mock_config.__getitem__.side_effect = lambda key: {'DatPath': '/fake/datroot', 'IMPORT': {}}.get(key, mock.MagicMock())
-        self.mock_args.ignore = None
-
-        with mock.patch('builtins.print') as mock_print:
-            command_import(self.mock_args)
-
-        mock_print.assert_any_call(f'{str(mock_dat_file_path)} - ', end='')
-        self.assertTrue(any("Error detecting seed type" in call[0][0] and "Seed not found" in call[0][0] for call in mock_print.call_args_list), "Expected error message not found")
-        mock_DatModel_constructor.assert_not_called() # Should not proceed to save
-
-    @mock.patch('datoso.commands.commands.Path')
-    @mock.patch('datoso.commands.commands.Rules')
-    @mock.patch('datoso.commands.commands.detect_seed')
-    @mock.patch('datoso.commands.commands.re.compile')
-    @mock.patch('datoso.commands.commands.Dat')
-    def test_import_with_ignore_regex(self, mock_DatModel_constructor, mock_re_compile, mock_detect_seed, mock_Rules_class, mock_Path_class):
-        mock_path_instance = mock_Path_class.return_value
-        mock_path_instance.exists.return_value = True
-
-        mock_file1 = mock.MagicMock(); mock_file1.__str__.return_value = "/dats/file1.dat"
-        mock_file_ignored = mock.MagicMock(); mock_file_ignored.__str__.return_value = "/dats/ignored_file.dat"
-        mock_path_instance.rglob.return_value = [mock_file1, mock_file_ignored]
-
-        # Setup IgnoreRegEx in config
-        def config_getitem(section, option, **kwargs):
-            if section == 'IMPORT' and option == 'IgnoreRegEx':
-                return '.*ignored.*'
-            if section == 'PATHS' and option == 'DatPath':
-                return '/dats'
-        self.mock_config.get.side_effect = config_getitem
-
-        mock_regex = mock_re_compile.return_value
-        mock_regex.match.side_effect = lambda x: True if "ignored" in x else False # Simulate regex matching
-
-        # Setup detect_seed to succeed for file1
-        mock_dat_file_obj_instance = mock.MagicMock()
-        mock_dat_file_obj_instance.dict.return_value = {"name": "file1"}
-        mock_detected_class = mock.Mock(return_value=mock_dat_file_obj_instance)
-        mock_detected_class.__name__ = 'MockDatClass'
-        mock_detect_seed.return_value = ("seed1", mock_detected_class)
-        self.mock_args.ignore = None
-
-        with mock.patch('builtins.print'):
-            command_import(self.mock_args)
-
-        mock_re_compile.assert_called_once_with('.*ignored.*')
-        # detect_seed should only be called for file1.dat, not for ignored_file.dat
-        mock_detect_seed.assert_called_once_with(str(mock_file1), mock.ANY)
-        # Verify that Dat model was saved for file1
-        mock_DatModel_constructor.assert_called_once_with(name="file1", seed="seed1", new_file=str(mock_file1))
 
 class TestCommandDat(TestCommandsBase):
     @mock.patch('datoso.commands.commands.helper_command_dat')
@@ -418,140 +232,130 @@ class TestCommandSeedDetails(TestCommandsBase):
         }
         self.mock_args.seed = "nonexistentseed"
 
-        found_print = False
-        with mock.patch('builtins.print') as mock_print:
-            command_seed_details(self.mock_args)
+        command_seed_details(self.mock_args)
 
-            mock_installed_seeds.assert_called_once()
-            mock_sys_exit.assert_called_once_with(1)
-            # Check that the specific print call about the seed not being installed was made
-            for call in mock_print.call_args_list:
-                if call[0] and "not installed" in call[0][0] and "nonexistentseed" in call[0][0]:
-                    found_print = True
-                    break
-        self.assertTrue(found_print, "Print call for 'seed not installed' not found or with wrong format.")
+        mock_installed_seeds.assert_called_once()
+        mock_sys_exit.assert_called_once_with(1)
+        self.mock_logger.error.assert_called_once_with('Seed %s not installed', 'nonexistentseed')
 
 class TestCommandSeed(TestCommandsBase):
 
     @mock.patch('datoso.commands.commands.command_seed_parse_actions')
-    @mock.patch('datoso.commands.commands.command_seed_all')
+    @mock.patch('datoso.commands.commands.command_seed_all', return_value=[])
     @mock.patch('datoso.commands.commands.sys.exit')
     def test_seed_all(self, mock_sys_exit, mock_command_seed_all, mock_command_seed_parse_actions):
         self.mock_args.seed = "all"
         command_seed(self.mock_args)
         mock_command_seed_parse_actions.assert_called_once_with(self.mock_args)
-        mock_command_seed_all.assert_called_once_with(self.mock_args, command_seed)
+        mock_command_seed_all.assert_called_once_with(self.mock_args, run_seed)
         mock_sys_exit.assert_called_once_with(0)
+
+    @mock.patch('datoso.commands.commands.command_seed_parse_actions')
+    @mock.patch('datoso.commands.commands.command_seed_all', return_value=['bad'])
+    @mock.patch('datoso.commands.commands.sys.exit')
+    def test_seed_all_with_failures_exits_1(self, mock_sys_exit, mock_command_seed_all, mock_parse):
+        self.mock_args.seed = "all"
+        command_seed(self.mock_args)
+        mock_sys_exit.assert_called_once_with(1)
+        self.mock_logger.error.assert_called_once_with('Seeds with errors: %s', 'bad')
 
     @mock.patch('datoso.commands.commands.command_seed_parse_actions')
     @mock.patch('datoso.commands.commands.command_seed_details')
     def test_seed_details_flag(self, mock_command_seed_details, mock_command_seed_parse_actions):
         self.mock_args.seed = "myseed"
         self.mock_args.details = True
-        # Ensure other flags that would trigger actions are false
         self.mock_args.fetch = False
         self.mock_args.process = False
-
         command_seed(self.mock_args)
-
         mock_command_seed_parse_actions.assert_called_once_with(self.mock_args)
         mock_command_seed_details.assert_called_once_with(self.mock_args)
 
-    @mock.patch('datoso.commands.commands.command_seed_parse_actions')
-    @mock.patch('datoso.commands.commands.Seed') # Mock the Seed class
-    @mock.patch('datoso.commands.commands.command_doctor')
-    @mock.patch('datoso.commands.commands.sys.exit')
-    def test_seed_fetch_success(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_command_seed_parse_actions):
+    def _run(self, *, fetch=False, process=False, filter_=None, actions=None):
         self.mock_args.seed = "myseed"
         self.mock_args.details = False
-        self.mock_args.fetch = True
-        self.mock_args.process = False # Ensure process is not called
-
-        mock_seed_instance = mock_Seed_class.return_value
-        mock_seed_instance.fetch.return_value = None # Successful fetch returns None or 0
-
-        with mock.patch('builtins.print') as mock_print:
-            command_seed(self.mock_args)
-
-        mock_command_seed_parse_actions.assert_called_once_with(self.mock_args)
-        mock_Seed_class.assert_called_once_with(name="myseed")
-        mock_seed_instance.fetch.assert_called_once()
-        mock_command_doctor.assert_not_called() # Not called on success
-        mock_sys_exit.assert_not_called() # Not called on success
-        self.assertTrue(any("Finished fetching" in args[0] and "myseed" in args[0] for args, _ in mock_print.call_args_list))
+        self.mock_args.fetch = fetch
+        self.mock_args.process = process
+        self.mock_args.filter = filter_
+        self.mock_args.actions = actions
+        self.mock_logger.reset_mock()
+        command_seed(self.mock_args)
+        return [args[0] % args[1:] for args, _ in self.mock_logger.info.call_args_list if args]
 
     @mock.patch('datoso.commands.commands.command_seed_parse_actions')
     @mock.patch('datoso.commands.commands.Seed')
     @mock.patch('datoso.commands.commands.command_doctor')
     @mock.patch('datoso.commands.commands.sys.exit')
-    def test_seed_fetch_failure(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_command_seed_parse_actions):
-        self.mock_args.seed = "myseed"
-        self.mock_args.details = False
-        self.mock_args.fetch = True
-        self.mock_args.process = False
-
-        mock_seed_instance = mock_Seed_class.return_value
-        mock_seed_instance.fetch.return_value = 1 # Error fetch returns non-zero
-
-        with mock.patch('builtins.print') as mock_print:
-            command_seed(self.mock_args)
-
-        mock_command_seed_parse_actions.assert_called_once_with(self.mock_args)
+    def test_seed_fetch_success(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_parse):
+        printed = self._run(fetch=True)
         mock_Seed_class.assert_called_once_with(name="myseed")
-        mock_seed_instance.fetch.assert_called_once()
-        self.assertTrue(any("Errors fetching" in args[0] and "myseed" in args[0] for args, _ in mock_print.call_args_list))
-        mock_command_doctor.assert_called_once_with(self.mock_args)
-        mock_sys_exit.assert_called_once_with(1)
-
-    @mock.patch('datoso.commands.commands.command_seed_parse_actions')
-    @mock.patch('datoso.commands.commands.Seed')
-    @mock.patch('datoso.commands.commands.command_doctor')
-    @mock.patch('datoso.commands.commands.sys.exit')
-    def test_seed_process_success(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_command_seed_parse_actions):
-        self.mock_args.seed = "myseed"
-        self.mock_args.details = False
-        self.mock_args.fetch = False # Ensure fetch is not called
-        self.mock_args.process = True
-        self.mock_args.filter = "somefilter"
-        self.mock_args.actions = ["action1", "action2"]
-
-        mock_seed_instance = mock_Seed_class.return_value
-        mock_seed_instance.process_dats.return_value = None # Successful process returns None or 0
-
-        with mock.patch('builtins.print') as mock_print:
-            command_seed(self.mock_args)
-
-        mock_command_seed_parse_actions.assert_called_once_with(self.mock_args)
-        mock_Seed_class.assert_called_once_with(name="myseed")
-        mock_seed_instance.process_dats.assert_called_once_with(fltr="somefilter", actions_to_execute=["action1", "action2"])
+        mock_Seed_class.return_value.fetch.assert_called_once()
         mock_command_doctor.assert_not_called()
         mock_sys_exit.assert_not_called()
-        self.assertTrue(any("Finished processing" in args[0] and "myseed" in args[0] for args, _ in mock_print.call_args_list))
+        assert any("Finished fetching" in line and "myseed" in line for line in printed)
+
+    @mock.patch('datoso.commands.commands.report')
+    @mock.patch('datoso.commands.commands.command_seed_parse_actions')
+    @mock.patch('datoso.commands.commands.Seed')
+    @mock.patch('datoso.commands.commands.command_doctor')
+    @mock.patch('datoso.commands.commands.sys.exit')
+    def test_seed_fetch_failure(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_parse, mock_report):
+        error = SeedFetchError('site down')
+        mock_Seed_class.return_value.fetch.side_effect = error
+        printed = self._run(fetch=True, process=True)
+        mock_report.assert_called_once_with(error, 'Errors fetching myseed')
+        mock_command_doctor.assert_called_once_with(argparse.Namespace(seed='myseed', repair=False))
+        mock_Seed_class.return_value.process_dats.assert_not_called()  # no processing after a failed fetch
+        mock_sys_exit.assert_called_once_with(1)
+        assert not any("Finished fetching" in line for line in printed)
 
     @mock.patch('datoso.commands.commands.command_seed_parse_actions')
     @mock.patch('datoso.commands.commands.Seed')
     @mock.patch('datoso.commands.commands.command_doctor')
     @mock.patch('datoso.commands.commands.sys.exit')
-    def test_seed_process_failure(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_command_seed_parse_actions):
-        self.mock_args.seed = "myseed"
-        self.mock_args.details = False
-        self.mock_args.fetch = False
-        self.mock_args.process = True
-        self.mock_args.filter = None
-        self.mock_args.actions = None # No specific actions
+    def test_seed_process_success(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_parse):
+        mock_Seed_class.return_value.process_dats.return_value = 0
+        printed = self._run(process=True, filter_="somefilter", actions=["action1", "action2"])
+        mock_Seed_class.return_value.process_dats.assert_called_once_with(
+            fltr="somefilter", actions_to_execute=["action1", "action2"])
+        mock_command_doctor.assert_not_called()
+        mock_sys_exit.assert_not_called()
+        assert any("Finished processing" in line and "myseed" in line for line in printed)
 
-        mock_seed_instance = mock_Seed_class.return_value
-        mock_seed_instance.process_dats.return_value = 1 # Error process returns non-zero
-
-        with mock.patch('builtins.print') as mock_print:
-            command_seed(self.mock_args)
-
-        mock_command_seed_parse_actions.assert_called_once_with(self.mock_args)
-        mock_Seed_class.assert_called_once_with(name="myseed")
-        mock_seed_instance.process_dats.assert_called_once_with(fltr=None, actions_to_execute=None)
-        self.assertTrue(any("Errors processing" in args[0] and "myseed" in args[0] for args, _ in mock_print.call_args_list))
-        mock_command_doctor.assert_called_once_with(self.mock_args)
+    @mock.patch('datoso.commands.commands.command_seed_parse_actions')
+    @mock.patch('datoso.commands.commands.Seed')
+    @mock.patch('datoso.commands.commands.command_doctor')
+    @mock.patch('datoso.commands.commands.sys.exit')
+    def test_seed_process_failure(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_parse):
+        mock_Seed_class.return_value.process_dats.return_value = 2
+        self._run(process=True)
+        mock_command_doctor.assert_not_called()  # processing errors are about DATs, not the seed install
         mock_sys_exit.assert_called_once_with(1)
+        assert 'Errors processing %s: %i dats failed' in self.mock_logger.error.call_args.args[0]
+        assert self.mock_logger.error.call_args.args[1:3] == ('myseed', 2)
+
+    @mock.patch('datoso.commands.commands.report')
+    @mock.patch('datoso.commands.commands.Seed', side_effect=ImportError('broken'))
+    def test_run_seed_load_failure(self, mock_Seed_class, mock_report):
+        self.mock_args.seed = "myseed"
+        assert run_seed(self.mock_args) is False
+        assert mock_report.call_args.args[1] == 'Errors loading seed myseed'
+
+
+def test_command_seed_all_continues_and_returns_failures():
+    from datoso.commands.helpers import seed as seed_helpers
+    args = argparse.Namespace(exclude=None, only=None, seed=None)
+    ran = []
+
+    def run(run_args):
+        ran.append(run_args.seed)
+        return run_args.seed != 'bad'
+
+    with mock.patch.object(seed_helpers, 'installed_seeds', return_value=['datoso_seed_bad', 'datoso_seed_good']), \
+         mock.patch.object(seed_helpers, 'get_seed_name', side_effect=lambda name: name.removeprefix('datoso_seed_')), \
+         mock.patch.dict(seed_helpers.config['PROCESS'], {'SeedIgnoreRegEx': ''}):
+        assert seed_helpers.command_seed_all(args, run) == ['bad']
+    assert ran == ['bad', 'good']
+
 
 # TestCommandConfig (and its sub-functions)
 

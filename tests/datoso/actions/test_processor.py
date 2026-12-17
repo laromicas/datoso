@@ -368,7 +368,7 @@ class TestLoadDatFileAction(unittest.TestCase):
 
 
     @mock.patch('datoso.actions.processor.Dat')
-    @mock.patch.object(datoso_logger, 'exception')
+    @mock.patch('datoso.actions.processor.report')
     def test_process_exception_handling(self, mock_logger_exception, mock_dat_constructor_instance):
         mock_dat_constructor_instance.return_value = MockDatDB(name="mock_db.dat", seed=self.default_seed)
         mock_faulty_class = mock.Mock(side_effect=Exception("Load failed"))
@@ -833,7 +833,7 @@ class TestDeduplicateAction(unittest.TestCase):
 
         result = action.process()
         self.assertEqual(result, "Skipped")
-        mock_Dedupe.assert_called_once_with(action._database_dat, parent_dat)
+        mock_Dedupe.assert_called_once_with(action._database_dat, [parent_dat])
         mock_dedupe_instance.dedupe.assert_called_once()
         mock_dedupe_instance.save.assert_not_called()
 
@@ -847,7 +847,7 @@ class TestDeduplicateAction(unittest.TestCase):
 
         result = action.process()
         self.assertEqual(result, "Deduped")
-        mock_Dedupe.assert_called_once_with(action._database_dat, parent_dat)
+        mock_Dedupe.assert_called_once_with(action._database_dat, [parent_dat])
         mock_dedupe_instance.dedupe.assert_called_once()
         mock_dedupe_instance.save.assert_called_once()
 

@@ -1,5 +1,5 @@
 [build-system]
-requires      = ["setuptools~=67.6", "wheel~=0.40.0"]
+requires      = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 
@@ -8,7 +8,8 @@ name        = "datoso"
 description = "Python command line tool to download and organize your Rom Dat files."
 readme      = "README.md"
 requires-python = ">=3.11"
-license     = {text = "MIT License"}
+license     = "MIT"
+license-files = ["LICENSE"]
 authors     = [
     {name = 'Lacides Miranda', email = 'laromicas@hotmail.com'},
 ]
@@ -16,7 +17,6 @@ keywords = ["emulators", "roms"]
 classifiers = [
     'Development Status :: 5 - Production/Stable',
     "Environment :: Console",
-    'License :: OSI Approved :: MIT License',
     "Operating System :: POSIX :: Linux",
     'Programming Language :: Python :: 3',
     'Topic :: System :: Emulators',
@@ -28,7 +28,9 @@ dependencies = [
     "requests>=2.34.2",
     "rich>=15.0.0",
     "tabulate>=0.10.0",
+    "textual>=8.2.8",
     "tinydb>=4.9.0",
+    "typer>=0.29.2",
     "xmltodict>=1.0.4",
 ]
 dynamic = ["version"]
@@ -36,8 +38,10 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 all = [
-    "datoso-seed-fbneo>=1.3.0",
+    "datoso-seed-eggman>=1.3.0",
     "datoso-seed-enhanced>=1.3.0",
+    "datoso-seed-fbneo>=1.3.0",
+    "datoso-seed-lostlevel>=1.3.0",
     "datoso-seed-nointro>=1.3.0",
     "datoso-seed-pleasuredome>=1.3.0",
     "datoso-seed-redump>=1.3.0",
@@ -45,10 +49,13 @@ all = [
     "datoso-seed-translatedenglish>=1.3.0",
     "datoso-seed-vpinmame>=1.3.0",
     ]
-fbneo = [ "datoso-seed-fbneo>=1.3.0" ]
+eggman = [ "datoso-seed-eggman>=1.3.0" ]
 enhanced = [ "datoso-seed-enhanced>=1.3.0" ]
+fbneo = [ "datoso-seed-fbneo>=1.3.0" ]
+lostlevel = [ "datoso-seed-lostlevel>=1.3.0" ]
 nointro = [ "datoso-seed-nointro>=1.3.0" ]
 pleasuredome = [ "datoso-seed-pleasuredome>=1.3.0" ]
+private = [ "datoso-seed-private>=1.3.0" ]  # not in "all"
 redump = [ "datoso-seed-redump>=1.3.0" ]
 tdc = [ "datoso-seed-tdc>=1.3.0" ]
 translatedenglish = [ "datoso-seed-translatedenglish>=1.3.0" ]
@@ -74,17 +81,11 @@ test = [
 datoso = "datoso.__main__:main"
 
 [tool.setuptools]
-packages = [
-    "datoso",
-    "datoso.actions",
-    "datoso.commands",
-    "datoso.configuration",
-    "datoso.helpers",
-    "datoso.repositories",
-    "datoso.seeds"
-    ]
-license-files = ["LICENSE"]
+package-dir = {"" = "src"}
 include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.setuptools.dynamic]
 version = {attr = "datoso.__version__"}

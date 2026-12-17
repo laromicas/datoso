@@ -2,8 +2,14 @@
 import logging
 from pathlib import Path
 
-from datoso.database.models.dat import Dat
+from datoso.configuration import config
+from datoso.database.models.dat import Dat, parents_of
 from datoso.repositories.dat_file import ClrMameProDatFile, DatFile
+from datoso.repositories.marker import mark_deduped
+
+logger = logging.getLogger(__name__)
+
+MAX_LISTED = 10
 
 
 class DatDedupe:
@@ -45,23 +51,43 @@ class DatDedupe:
         self._file = value
 
 
+def parent_label(parent: object) -> str | None:
+    """Return how the marker names a parent: ``seed:name`` for a DAT in the database, else what was given."""
+    if parent is None:
+        return None
+    if isinstance(parent, Dat):
+        return f'{parent.seed}:{parent.name}'
+    return str(getattr(parent, 'file', parent))
+
+
+def as_parents(parent: object) -> list:
+    """Return the parents given to Dedupe as a list (one value, a list, or a pre-2.0 string field)."""
+    if isinstance(parent, list | tuple):
+        return [item for item in parent if item]
+    return parents_of(parent) if isinstance(parent, str) else ([parent] if parent else [])
+
+
 class Dedupe:
     """Merge two dat files."""
 
     child: DatDedupe
     parent: DatDedupe | None
 
-    def __init__(self, child: str | Dat | DatFile, parent: str | Dat | DatFile=None) -> None:
-        """Initialize Dedupe."""
+    def __init__(self, child: str | Dat | DatFile, parent: str | Dat | DatFile | list | None = None, *,
+                 crc_only: bool | None = None) -> None:
+        """Initialize Dedupe against one parent or several (a list).
+
+        ``crc_only`` (default ``PROCESS.DedupeCrcOnly``) also removes CRC32 + size only matches.
+        """
+        self.crc_only = config.getboolean('PROCESS', 'DedupeCrcOnly', fallback=False) if crc_only is None else crc_only
         self.child = DatDedupe()
-        self.parent = DatDedupe() if parent else None
+        parents = as_parents(parent)
+        self.parent = DatDedupe() if parents else None
 
         def load_metadata(var: str | Dat | DatFile, obj: DatDedupe) -> None:
             if isinstance(var, str):
                 if ':' in var:
-                    splitted = var.split(':')
-                    seed = splitted[0]
-                    name = splitted[1]
+                    seed, name = var.split(':', 1)
                     obj.datdb = Dat(name=name, seed=seed)
                     obj.datdb.load()
                     var = obj.datdb
@@ -78,8 +104,16 @@ class Dedupe:
             obj.datfile = obj.datfiles[0] if obj.datfiles else None
 
         load_metadata(child, self.child)
-        if parent:
-            load_metadata(parent, self.parent)
+        datfiles = []
+        for one in parents:  # every parent's DAT files: the child is merged against all of them
+            loaded = DatDedupe()
+            load_metadata(one, loaded)
+            datfiles.extend(loaded.datfiles)
+            self.parent = self.parent if getattr(self.parent, 'datfiles', None) else loaded
+        if parents:
+            self.parent.datfiles = datfiles
+            self.parent.datfile = datfiles[0] if datfiles else None
+        self.parent_label = ' | '.join(parent_label(one) for one in parents) or None
 
     @staticmethod
     def dats_in(file: str | Path) -> list[Path]:
@@ -107,12 +141,30 @@ class Dedupe:
         for datfile in self.child.datfiles:
             if self.parent:
                 for parent in self.parent.datfiles:
-                    datfile.merge_with(parent)
+                    datfile.merge_with(parent, crc_only=self.crc_only)
             else:
                 datfile.dedupe()
-        merged = sum(len(datfile.merged_roms) for datfile in self.child.datfiles)
-        logging.info('Deduped %i roms', merged)
+        merged = sum(len(datfile.merged_roms or []) for datfile in self.child.datfiles)
+        for datfile in self.child.datfiles:
+            if datfile.merged_roms:  # only a DAT whose roms were removed gets (or updates) its marker
+                mark_deduped(datfile, automerged=self.parent is None, parent=self.parent_label)
+        logger.info('Deduped %i roms', merged)
+        self.warn_crc_only()
         return merged
+
+    def warn_crc_only(self) -> None:
+        """Warn about roms that match the parent only by CRC32 + size (different files can share them)."""
+        for datfile in self.child.datfiles:
+            roms = getattr(datfile, 'crc_only_roms', None) or []
+            if not roms:
+                continue
+            names = ', '.join(str(rom.get('name')) for rom in roms[:MAX_LISTED])
+            more = f' and {len(roms) - MAX_LISTED} more' if len(roms) > MAX_LISTED else ''
+            action = 'removed' if self.crc_only else \
+                'kept (use deduper --crc-only or PROCESS.DedupeCrcOnly=true to remove them)'
+            logger.warning('%s: %i roms match the parent only by CRC32 + size (no SHA1/MD5 to confirm; '
+                           'different files can share them), %s: %s%s',
+                           datfile.name or datfile.file, len(roms), action, names, more)
 
     def save(self, file: str | Path | None = None) -> None:
         """Save the dat file; for a directory DAT, every DAT that changed (in place)."""

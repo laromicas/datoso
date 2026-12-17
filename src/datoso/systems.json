@@ -580,6 +580,15 @@
         "system_type": "Video"
     },
     {
+        "company": null,
+        "system": "EggmanFruitMachines",
+        "override": {
+            "system": "Fruit",
+            "suffix": "EggmanPrivate"
+        },
+        "system_type": "Arcade"
+    },
+    {
         "company": "Emerson",
         "system": "Arcadia 2001",
         "system_type": "Console"
@@ -856,8 +865,36 @@
         "system_type": "Arcade"
     },
     {
+        "company": null,
+        "system": "LinuxLoader",
+        "override": {
+            "company": "Sega",
+            "system": "Lindbergh",
+            "suffix": "LinuxLoader"
+        },
+        "system_type": "Arcade"
+    },
+    {
+        "company": null,
+        "system": "Linux Loader Collection",
+        "override": {
+            "company": "Sega",
+            "system": "Lindbergh",
+            "suffix": "LinuxLoader"
+        },
+        "system_type": "Arcade"
+    },
+    {
         "company": "LeapFrog",
         "system": "Explorer",
+        "system_type": "Console"
+    },
+    {
+        "company": "LeapFrog",
+        "system": "Leapster",
+        "override": {
+            "system": "Leapster Learning Game System"
+        },
         "system_type": "Console"
     },
     {
@@ -868,6 +905,11 @@
     {
         "company": "LeapFrog",
         "system": "Leapster Learning Game System",
+        "system_type": "Console"
+    },
+    {
+        "company": "LeapFrog",
+        "system": "My First LeapPad",
         "system_type": "Console"
     },
     {
@@ -2720,6 +2762,11 @@
             "system": "GameKing",
             "system_type": "Handheld"
         },
+        "system_type": "Handheld"
+    },
+    {
+        "company": "Timetop",
+        "system": "Gameking 3",
         "system_type": "Handheld"
     },
     {

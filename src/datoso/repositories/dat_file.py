@@ -1,8 +1,8 @@
 """Dat classes to parse different types of dat files."""
 import logging
 import os
-import shlex
-from collections.abc import Callable, Generator
+import re
+from collections.abc import Callable, Generator, Iterable
 from enum import Enum
 from hashlib import md5
 from pathlib import Path
@@ -12,7 +12,10 @@ import xmltodict
 
 from datoso.configuration import config
 from datoso.database.models.dat import System
+from datoso.helpers.file_utils import atomic_open
 from datoso.repositories.hashes_index import HashesIndex
+
+logger = logging.getLogger(__name__)
 
 
 class FileHeaders(Enum):
@@ -140,7 +143,7 @@ class DatFile:
     def dedupe(self) -> None:
         """Dedupe the dat file."""
 
-    def merge_with(self, parent: 'DatFile') -> None:
+    def merge_with(self, parent: 'DatFile', *, crc_only: bool = False) -> None:
         """Merge the dat file with the parent."""
 
     def dict(self) -> dict:
@@ -163,12 +166,8 @@ class DatFile:
     @staticmethod
     def from_file(file: str | Path | None) -> 'DatFile':
         """Create a class dynamically."""
-        try:
-            dat_file = DatFile.class_from_file(dat_file=file)
-            return dat_file(file=file) if dat_file else None
-        except Exception:
-            logging.exception('Error detecting seed type')
-            raise
+        dat_file = DatFile.class_from_file(dat_file=file)
+        return dat_file(file=file) if dat_file else None
 
     @staticmethod
     def class_from_file(dat_file: str | Path | None) -> 'DatFile':
@@ -201,14 +200,153 @@ class DatFile:
                     return True  # Found game before header, it's DB Export
         return False  # Default to regular XML
 
-class XMLDatFile(DatFile):
-    """XML dat file."""
+class RomTree:
+    """Dedupe over ``self.data[self.main_key]``: games (``game_key``) holding ``rom`` lists, optionally in ``dir``s."""
 
     shas = None
     main_key = 'datafile'
     game_key = 'game'
-    header: dict = None
     merged_roms: list = None
+    crc_only_roms: list = None  # roms matching the parent only by CRC32 + size (removed only with crc_only)
+
+    def parse_rom(self, rom: dict) -> dict:
+        """Standarize the rom (attribute keys without their ``@``)."""
+        return {key.removeprefix('@'): value for key, value in rom.items()}
+
+    def add_rom(self, rom: dict) -> None:
+        """Add a rom to the dat file."""
+        self.shas.add_rom(self.parse_rom(rom))
+
+    def _iter_games(self, container: dict) -> Generator[dict, None, None]:
+        """Recursively yield game dicts from a container that may hold 'game' and/or 'dir' entries.
+
+        A container is a dict that may contain a 'game' key (one game or a list of games) and/or
+        a 'dir' key (one sub-container or a list of sub-containers) which may recursively contain
+        more 'game'/'dir' entries. This allows dat files with nested <dir> elements to be walked
+        the same way as flat ones.
+        """
+        if self.game_key in container:
+            games = container[self.game_key]
+            if not isinstance(games, list):
+                games = [games]
+            yield from games
+        if 'dir' in container:
+            dirs = container['dir']
+            if not isinstance(dirs, list):
+                dirs = [dirs]
+            for sub_dir in dirs:
+                yield from self._iter_games(sub_dir)
+
+    def _dedupe_game(
+        self,
+        game: dict,
+        has_rom: Callable[[dict], bool],
+        on_keep: Callable[[dict], None] | None,
+    ) -> dict | None:
+        """Filter duplicate roms out of a single game, returning None if no roms remain."""
+        roms = game['rom'] if isinstance(game['rom'], list) else [game['rom']]
+        new_roms = []
+        for rom in roms:
+            if has_rom(self.parse_rom(rom)):
+                self.merged_roms.append(self.parse_rom(rom))
+            else:
+                if on_keep:
+                    on_keep(rom)
+                new_roms.append(rom)
+        if not new_roms:
+            return None
+        new_game = {key: value for key, value in game.items() if key != 'rom'}
+        new_game['rom'] = new_roms
+        return new_game
+
+    def _dedupe_games(
+        self,
+        container: dict,
+        has_rom: Callable[[dict], bool],
+        on_keep: Callable[[dict], None] | None = None,
+    ) -> None:
+        """Recursively filter out duplicate roms from a container, dropping empty games/dirs.
+
+        `container` is a dict that may hold 'game' and/or 'dir' entries (see `_iter_games`).
+        Games are kept in place wherever they appear in the tree; a game is dropped entirely if
+        all of its roms are duplicates, and a 'dir' is dropped if it ends up with no games and no
+        sub-dirs left.
+
+        has_rom: given a parsed rom, return True if it's a duplicate that should be removed.
+        on_keep: optional callback invoked with the raw rom dict for every rom that is kept.
+        """
+        if self.game_key in container:
+            games = container[self.game_key]
+            if not isinstance(games, list):
+                games = [games]
+            new_games = [
+                new_game
+                for game in games
+                for new_game in ((self._dedupe_game(game, has_rom, on_keep) if 'rom' in game else game),)
+                if new_game is not None
+            ]
+            if new_games:
+                container[self.game_key] = new_games
+            else:
+                container.pop(self.game_key, None)
+
+        if 'dir' in container:
+            dirs = container['dir']
+            if not isinstance(dirs, list):
+                dirs = [dirs]
+            new_dirs = []
+            for sub_dir in dirs:
+                self._dedupe_games(sub_dir, has_rom, on_keep)
+                if self.game_key in sub_dir or 'dir' in sub_dir:
+                    new_dirs.append(sub_dir)
+            if new_dirs:
+                container['dir'] = new_dirs
+            else:
+                container.pop('dir', None)
+
+
+    def get_rom_shas(self) -> None:
+        """Get the shas for the roms and creates an index."""
+        self.shas = HashesIndex()
+
+        for game in self._iter_games(self.data[self.main_key]):
+            if 'rom' not in game:
+                continue
+            if not isinstance(game['rom'], list):
+                self.add_rom(game['rom'])
+            else:
+                for rom in game['rom']:
+                    self.add_rom(rom)
+
+    def merge_with(self, parent: DatFile, *, crc_only: bool = False) -> None:
+        """Merge the dat file with the parent; CRC32 + size only matches are removed only with ``crc_only``."""
+        if not self.merged_roms:
+            self.merged_roms = []
+        if not self.crc_only_roms:
+            self.crc_only_roms = []
+        parent.get_rom_shas()
+
+        def in_parent(rom: dict) -> bool:
+            matched = parent.shas.match(rom)
+            if matched == 'crc':
+                self.crc_only_roms.append(rom)
+                return crc_only
+            return matched is not None
+
+        self._dedupe_games(self.data[self.main_key], has_rom=in_parent)
+
+    def dedupe(self) -> None:
+        """Dedupe the dat file."""
+        self.shas = HashesIndex()
+        if not self.merged_roms:
+            self.merged_roms = []
+        self._dedupe_games(self.data[self.main_key], has_rom=self.shas.has_rom, on_keep=self.add_rom)
+
+
+class XMLDatFile(RomTree, DatFile):
+    """XML dat file."""
+
+    header: dict = None
     merge_options = 'dedupe' # dedupe, merge
 
     def load(self, *, load_games: bool = False) -> None:
@@ -276,7 +414,7 @@ class XMLDatFile(DatFile):
 
     def save(self) -> None:
         """Save the data to a XML file."""
-        with open(self.file, 'w', encoding='utf-8') as fild:
+        with atomic_open(self.file, 'w', encoding='utf-8') as fild:  # a stopped save leaves the old DAT
             fild.write(xmltodict.unparse(self.data, pretty=True))
 
     def detect_main_key(self) -> str:
@@ -314,20 +452,6 @@ class XMLDatFile(DatFile):
                     self.game_key = key
                 break
 
-    def parse_rom(self, rom: dict) -> dict:
-        """Standarize the rom."""
-        parsed_rom = {}
-        for key, value in rom.items():
-            if key.startswith('@'):
-                parsed_rom[key[1:]] = value
-            else:
-                parsed_rom[key] = value
-        return parsed_rom
-
-    def add_rom(self, rom: dict) -> None:
-        """Add a rom to the dat file."""
-        self.shas.add_rom(self.parse_rom(rom))
-
     def mark_mia(self, rom: dict, mias: dict) -> None:
         """Mark the mias in the dat file."""
         key = rom.get('@sha1') or rom.get('@md5') or rom.get('@crc32') or f"{self.get_system()} - {rom.get('name')}"
@@ -355,121 +479,6 @@ class XMLDatFile(DatFile):
                     for rom in game['rom']:
                         rom['@mia'] = 'yes'
                     break
-
-    def _iter_games(self, container: dict) -> Generator[dict, None, None]:
-        """Recursively yield game dicts from a container that may hold 'game' and/or 'dir' entries.
-
-        A container is a dict that may contain a 'game' key (one game or a list of games) and/or
-        a 'dir' key (one sub-container or a list of sub-containers) which may recursively contain
-        more 'game'/'dir' entries. This allows dat files with nested <dir> elements to be walked
-        the same way as flat ones.
-        """
-        if self.game_key in container:
-            games = container[self.game_key]
-            if not isinstance(games, list):
-                games = [games]
-            yield from games
-        if 'dir' in container:
-            dirs = container['dir']
-            if not isinstance(dirs, list):
-                dirs = [dirs]
-            for sub_dir in dirs:
-                yield from self._iter_games(sub_dir)
-
-    def _dedupe_game(
-        self,
-        game: dict,
-        has_rom: Callable[[dict], bool],
-        on_keep: Callable[[dict], None] | None,
-    ) -> dict | None:
-        """Filter duplicate roms out of a single game, returning None if no roms remain."""
-        roms = game['rom'] if isinstance(game['rom'], list) else [game['rom']]
-        new_roms = []
-        for rom in roms:
-            if has_rom(self.parse_rom(rom)):
-                self.merged_roms.append(self.parse_rom(rom))
-            else:
-                if on_keep:
-                    on_keep(rom)
-                new_roms.append(rom)
-        if not new_roms:
-            return None
-        new_game = {key: value for key, value in game.items() if key != 'rom'}
-        new_game['rom'] = new_roms
-        return new_game
-
-    def _dedupe_games(
-        self,
-        container: dict,
-        has_rom: Callable[[dict], bool],
-        on_keep: Callable[[dict], None] | None = None,
-    ) -> None:
-        """Recursively filter out duplicate roms from a container, dropping empty games/dirs.
-
-        `container` is a dict that may hold 'game' and/or 'dir' entries (see `_iter_games`).
-        Games are kept in place wherever they appear in the tree; a game is dropped entirely if
-        all of its roms are duplicates, and a 'dir' is dropped if it ends up with no games and no
-        sub-dirs left.
-
-        has_rom: given a parsed rom, return True if it's a duplicate that should be removed.
-        on_keep: optional callback invoked with the raw rom dict for every rom that is kept.
-        """
-        if self.game_key in container:
-            games = container[self.game_key]
-            if not isinstance(games, list):
-                games = [games]
-            new_games = [
-                new_game
-                for game in games if 'rom' in game
-                for new_game in (self._dedupe_game(game, has_rom, on_keep),)
-                if new_game is not None
-            ]
-            if new_games:
-                container[self.game_key] = new_games
-            else:
-                container.pop(self.game_key, None)
-
-        if 'dir' in container:
-            dirs = container['dir']
-            if not isinstance(dirs, list):
-                dirs = [dirs]
-            new_dirs = []
-            for sub_dir in dirs:
-                self._dedupe_games(sub_dir, has_rom, on_keep)
-                if self.game_key in sub_dir or 'dir' in sub_dir:
-                    new_dirs.append(sub_dir)
-            if new_dirs:
-                container['dir'] = new_dirs
-            else:
-                container.pop('dir', None)
-
-
-    def get_rom_shas(self) -> None:
-        """Get the shas for the roms and creates an index."""
-        self.shas = HashesIndex()
-
-        for game in self._iter_games(self.data[self.main_key]):
-            if 'rom' not in game:
-                continue
-            if not isinstance(game['rom'], list):
-                self.add_rom(game['rom'])
-            else:
-                for rom in game['rom']:
-                    self.add_rom(rom)
-
-    def merge_with(self, parent: DatFile) -> None:
-        """Merge the dat file with the parent."""
-        if not self.merged_roms:
-            self.merged_roms = []
-        parent.get_rom_shas()
-        self._dedupe_games(self.data[self.main_key], has_rom=parent.shas.has_rom)
-
-    def dedupe(self) -> None:
-        """Dedupe the dat file."""
-        self.shas = HashesIndex()
-        if not self.merged_roms:
-            self.merged_roms = []
-        self._dedupe_games(self.data[self.main_key], has_rom=self.shas.has_rom, on_keep=self.add_rom)
 
     def get_name(self) -> str:
         """Get the name of the dat file."""
@@ -563,177 +572,150 @@ class XMLDBExportDatFile(XMLDatFile):
         return ''.join(lines)
 
 
-class ClrMameProDatFile(DatFile):
-    """ClrMamePro dat file."""
+ENTRY_KEYS = ('size', 'date', 'crc', 'md5', 'sha1', 'sha256', 'merge', 'status', 'flags', 'region', 'offset', 'serial')
+VALUE = r'(?:"[^"]*"|\S+)'
+UNQUOTED_NAME = re.compile(rf'(.*?)((?: (?:{"|".join(ENTRY_KEYS)}) {VALUE}(?: \d\d:\d\d:\d\d)?)*)', re.DOTALL)
+ENTRY_LINE = re.compile(r'^\s*(\w+)\s*\(\s*(.*\S)?\s*\)\s*$')
+PAIR = re.compile(r'(\w+) ("[^"]*"|\S+(?: \d\d:\d\d:\d\d)?)')
+BLOCK_START = re.compile(r'^\s*(\w+)\s*\(\s*$')
+
+
+def unquote(value: str) -> str:
+    """Strip one pair of surrounding double quotes."""
+    return value[1:-1] if len(value) > 1 and value[0] == value[-1] == '"' else value
+
+
+def parse_entry(body: str) -> dict:
+    """``name <name> size 1 crc ab …`` (the inside of ``rom ( … )``) as ``{'@name': …, '@size': …}``.
+
+    Unquoted names may contain spaces and parentheses (DOSCenter): the name runs until the known keys that end the line.
+    """
+    entry = {}
+    if body.startswith('name '):
+        rest = body[5:]
+        if rest.startswith('"') and (close := rest.find('"', 1)) > 0:
+            entry['@name'], body = rest[1:close], rest[close + 1:]
+        else:  # the shortest name whose remainder is only key/value pairs
+            entry['@name'], body = UNQUOTED_NAME.fullmatch(rest).groups()
+    for key, value in PAIR.findall(body):
+        entry[f'@{key}'] = unquote(value)
+    return entry
+
+
+class ClrMameProDatFile(RomTree, DatFile):
+    """ClrMamePro dat file: ``clrmamepro ( … )`` then ``game ( … )`` blocks of ``key value`` and ``rom ( … )`` lines.
+
+    Blocks keep their raw lines, so ``save()`` writes the file as it was, minus the roms (and games) dedupe removed.
+    """
 
     header: dict = None
     games: list = None
-    main_key = 'clrmamepro'
+    main_key = 'datafile'
     game_key = 'game'
+    rom_keys = ('rom',)
+    header_raw: list = None  # raw lines of the header block (and anything before it)
+    tail_raw: list = None    # raw lines after the last block
 
-    def get_next_block(self, data: str) -> tuple[str, str]:
-        """Get the next block of data."""
-        parenthesis = 0
-        start = 0
-        end = 0
-        within_string = False
-        for i, char in enumerate(data):
-            if char == '"':
-                within_string = not within_string
-            if not within_string:
-                if char == '(':
-                    if parenthesis == 0:
-                        start = i + 1
-                    parenthesis += 1
-                if char == ')':
-                    parenthesis -= 1
-            if parenthesis == 0 and start >= 1:
-                end = i
-                break
-        return data[start:end], data[end + 1:] if end < len(data) else None
+    def header_line(self, line: str) -> tuple[str, str] | None:
+        """``key value`` of a header line (``None`` if it isn't one)."""
+        parts = line.split(None, 1)
+        if not parts:
+            return None
+        return parts[0], unquote(parts[1].strip()) if len(parts) > 1 else ''
+
+    def read_lines(self, lines: list[str]) -> dict:
+        """Parse a block's raw lines (with line ends) into a game dict; ``__raw__`` keeps them for ``save()``."""
+        game, raw = {}, []
+        for line in lines:
+            entry = ENTRY_LINE.match(line)
+            if entry and entry.group(1) in self.rom_keys:
+                rom = parse_entry(entry.group(2) or '')
+                game.setdefault('rom', []).append(rom)
+                raw.append((rom, line))
+                continue
+            raw.append(line)
+            if entry:  # other entries (disk, driver, a header's ``version (…)``) are kept as they are
+                game.setdefault(entry.group(1), f'({entry.group(2) or ""})')
+                continue
+            pair = self.header_line(line.strip()) if line.strip() else None
+            if pair:
+                game.setdefault(pair[0], pair[1])
+        game['__raw__'] = raw
+        return game
 
     def read_block(self, data: str) -> dict:
-        """Read a block of data from a ClrMame dat and parses it."""
-        dictionary = {}
-        for unstripped_line in iter(data.splitlines()):
-            line = unstripped_line.strip()
-            if line:
-                if line.startswith('rom'):
-                    line = line[6:-2]
-                    rom = {'@name': None, '@crc': None, '@md5': None, '@sha1': None}
-                    try:
-                        data = shlex.split(line)
-                    except ValueError:
-                        data = line.split(' ')
-                    for i in range(0, len(data), 2):
-                        rom[f'@{data[i]}'] = data[i+1]
-                    dictionary['rom'] = dictionary.get('rom', [])
-                    dictionary['rom'].append(rom)
-                else:
-                    try:
-                        key, value = shlex.split(line)
-                    except ValueError as exc:
-                        msg = f'Error parsing line: {line} from: {self.file}'
-                        raise ValueError(msg) from exc
-                    dictionary[key] = value
+        """Parse the inside of one block (kept for seeds that call it)."""
+        game = self.read_lines(data.splitlines(keepends=True))
+        game.pop('__raw__')
+        return game
 
-        return dictionary
+    def blocks(self, lines: Iterable[str]) -> Generator[tuple[list[str], list[str]], None, None]:
+        """Yield ``(lines before and of the block, its inner lines)`` for each top-level block."""
+        pending, inner, depth = [], [], 0
+        for line in lines:
+            if depth == 0:
+                pending.append(line)
+                if BLOCK_START.match(line.lstrip('\ufeff')):
+                    depth, inner = 1, []
+                elif ENTRY_LINE.match(line.lstrip('\ufeff')):  # a whole block on one line: kept, not parsed
+                    yield pending, []
+                    pending = []
+                continue
+            if line.strip() == ')':
+                pending.extend([*inner, line])
+                yield pending, inner
+                pending, inner, depth = [], [], 0
+                continue
+            inner.append(line)
+        self.tail_raw = pending + inner
 
     def load(self, *, load_games: bool = False) -> None:
-        """Load the data from a ClrMamePro file."""
+        """Load the header, and the games with ``load_games``."""
         self.games = []
-        self.main_key = 'datafile'
-        with open(self.file, encoding='utf-8', errors='ignore') as file:
-            data = file.read()
-
-            block, next_block = self.get_next_block(data)
-            self.header = self.read_block(block)
-            self.header = {k.lower(): v for k, v in self.header.items()}
-
+        with open(self.file, encoding='utf-8', errors='surrogateescape', newline='') as file:
+            blocks = self.blocks(file)  # lazy: a header-only load stops after the header
+            raw, inner = next(blocks, ([], []))
+            header = self.read_lines(inner)
+            header.pop('__raw__')
+            self.header = {key.lower(): value for key, value in header.items() if key != 'rom'}
+            self.header_raw = raw
             if load_games:
-                while next_block:
-                    block, next_block = self.get_next_block(next_block)
-                    self.games.append(self.read_block(block))
+                for raw, inner in blocks:
+                    game = self.read_lines(inner)
+                    game['__raw__'] = [*raw[:len(raw) - len(inner) - 1], *game['__raw__'], raw[-1]] \
+                        if inner else raw
+                    self.games.append(game)
+        self.data = {self.main_key: {'header': self.header, self.game_key: self.games}}
+        self.name = self.header.get('name')
+        self.full_name = self.header.get('description')
 
-        self.data = {
-            self.main_key: {
-                'header':  self.header,
-                'game': self.games,
-            },
-        }
-        self.name = self.header['name']
-        self.full_name = self.header['description']
-
-    def get_rom_shas(self) -> None:
-        """Get the shas for the roms and creates an index."""
-        self.shas = HashesIndex()
-
-        for game in self.games:
-            if 'rom' not in game:
-                continue
-            if not isinstance(game['rom'], list):
-                self.add_rom(game['rom'])
-            else:
-                for rom in game['rom']:
-                    self.add_rom(rom)
-
-    def merge_with(self, parent: DatFile) -> None:
-        """Merge the dat file with the parent."""
-        print('Not yet implemented')
-        return
-        if not self.merged_roms:
-            self.merged_roms = []
-        parent.get_rom_shas()
-        new_games = []
-        for game in self.data[self.main_key][self.game_key]:
-            if 'rom' not in game:
-                continue
-            new_game = {}
-            for key in game:
-                if key != 'rom':
-                    new_game[key] = game[key]
-            if not isinstance(game['rom'], list):
-                if parent.shas.has_rom(self.parse_rom(game['rom'])):
-                    self.merged_roms.append(self.parse_rom(game['rom']))
-                else:
-                    new_game['rom'] = game['rom']
-            else:
-                new_roms = []
-                for rom in game['rom']:
-                    if not parent.shas.has_rom(self.parse_rom(rom)):
-                        new_roms.append(rom)
+    def save(self) -> None:
+        """Write the DAT back in its own format: the original lines, minus removed roms and games."""
+        games = self.data[self.main_key].get(self.game_key, [])
+        with atomic_open(self.file, 'w', encoding='utf-8', errors='surrogateescape', newline='') as file:
+            file.writelines(self.header_raw or [])
+            for game in games if isinstance(games, list) else [games]:
+                kept = {id(rom) for rom in game.get('rom', [])}
+                for item in game.get('__raw__', []):
+                    if isinstance(item, tuple):
+                        if id(item[0]) in kept:
+                            file.write(item[1])
                     else:
-                        self.merged_roms.append(self.parse_rom(rom))
-                new_game['rom'] = new_roms
-            new_games.append(new_game)
-        self.data[self.main_key][self.game_key] = new_games
+                        file.write(item)
+            file.writelines(self.tail_raw or [])
 
-    def add_rom(self, rom: dict) -> None:
-        """Add a rom to the dat file."""
-        self.shas.add_rom(self.parse_rom(rom))
-
-    def parse_rom(self, rom: dict) -> dict:
-        """Standarize the rom."""
-        parsed_rom = {}
-        for key in rom:
-            if key.startswith('@'):
-                parsed_rom[key[1:]] = rom[key]
-            else:
-                parsed_rom[key] = rom[key]
-        return parsed_rom
 
 class DOSCenterDatFile(ClrMameProDatFile):
-    """DOSCenter dat file."""
+    """DOSCenter dat file: ``DOSCenter ( Key: value … )``, games of ``file ( … )`` lines."""
 
-    def read_block(self, data: str) -> dict:
-        """Read a block of data from a DOSCenter dat and parses it."""
-        dictionary = {}
-        for unstripped_line in iter(data.splitlines()):
-            line = unstripped_line.strip()
-            if line:
-                if line.startswith('rom'):
-                    line = line[6:-2]
-                    rom = {'@name': None, '@crc': None, '@md5': None, '@sha1': None}
-                    try:
-                        data = shlex.split(line)
-                    except ValueError:
-                        data = line.split(' ')
-                    for i in range(0, len(data), 2):
-                        rom[f'@{data[i]}'] = data[i+1]
-                    dictionary['rom'] = dictionary.get('rom', [])
-                    dictionary['rom'].append(rom)
-                else:
-                    try:
-                        key = None
-                        if ':' in line:
-                            key, value = line.split(':', 1)
-                        if not key or "'" in key or '"' in key:
-                            key, value = shlex.split(line)
-                    except ValueError:
-                        split = ' '.split(line)
-                        key, value = split[0], ' '.join(split[1:])
-                    dictionary[key] = value
-        return dictionary
+    rom_keys = ('file', 'rom')
+
+    def header_line(self, line: str) -> tuple[str, str] | None:
+        """``Key: value`` header lines, and ``key value`` game lines."""
+        key, colon, value = line.partition(':')
+        if colon and key and ' ' not in key.strip() and '"' not in key:
+            return key.strip(), value.strip()
+        return super().header_line(line)
 
 
 class ZipMultiDatFile(DatFile):
@@ -761,6 +743,13 @@ class ZipMultiDatFile(DatFile):
 
 class DirMultiDatFile(DatFile):
     """Base class for dat files."""
+
+    copy_contents = False  # True: its contents go straight into <DatPath>/<path> (which must end with a suffix)
+
+    @classmethod
+    def root_of(cls, dat_file: Path) -> Path:
+        """Return the folder that is the DAT, for one of its DAT files (``import``); by default the file's folder."""
+        return dat_file.parent
 
     def get_header(self) -> dict:
         """Get the header from the dat file."""

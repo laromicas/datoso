@@ -4,7 +4,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from datoso.configuration import config, logger
-from datoso.database.models.dat import Dat
+from datoso.database.models.dat import Dat, parents_of
+from datoso.errors import SeedProcessError, report
 from datoso.helpers import compare_dates
 from datoso.helpers.file_utils import copy_path, get_ext, remove_path
 from datoso.mias.mia import mark_mias
@@ -31,12 +32,18 @@ class Processor:
     def process(self) -> Iterator[str]:
         """Process actions."""
         for action in self.actions:
-            action_class = globals()[
-                action['action']](
-                    file=self.file, seed=self.seed, previous=self._file_data,
-                    _file_dat=self._file_dat, _database_dat=self._database_dat,
-                    **action)
-            yield action_class.process()
+            try:
+                action_class = globals()[
+                    action['action']](
+                        file=self.file, seed=self.seed, previous=self._file_data,
+                        _file_dat=self._file_dat, _database_dat=self._database_dat,
+                        **action)
+                status = action_class.process()
+            except Exception as exc:  # noqa: BLE001
+                report(exc, f'{Path(str(self.file)).name} ({action["action"]})')
+                yield 'Error'
+                return
+            yield status
             self._file_dat = action_class.file_dat
             self._database_dat = action_class.database_dat
             if action_class.stop:
@@ -97,6 +104,11 @@ class Process(ABC):
     def database_dat(self, value: Dat | None) -> None:
         self._database_dat = value
 
+    def overwrite(self) -> bool:
+        """Copy even an unchanged DAT: PROCESS.Overwrite, or the DAT is marked for reprocessing."""
+        return config.getboolean('PROCESS', 'Overwrite', fallback=False) \
+            or bool(getattr(self.database_dat, 'reprocess', None))
+
 
 class LoadDatFile(Process):
     """Load a dat file."""
@@ -114,9 +126,30 @@ class LoadDatFile(Process):
                 self.load_database_dat()
         except Exception as e:  # noqa: BLE001
             self.status = 'Error'
-            logger.exception(e)
+            report(e, Path(str(self.file)).name)
             return 'Error'
         return 'Loaded'
+
+
+def dat_destination(process: Process) -> Path:
+    """Where a DAT goes: ``<DatPath>/<path>/<file name>`` (a DAT file) or ``…/<path>/<DAT name>`` (a DAT folder).
+
+    A DAT folder with ``copy_contents`` puts its contents straight into ``<path>``, which then must end with a suffix:
+    that folder is deleted when the DAT is replaced, so it must be the DAT's own.
+    """
+    static_path = process.database_dat.static_path if process.database_dat else None
+    path = process.file_dat.path if process.file_dat.path is not None else static_path
+    if path.startswith(('/', '~')):
+        return Path(path).expanduser()
+    if get_ext(process.file_dat.file) in ('.dat', '.xml'):
+        return Path(process.folder) / path / process.file_dat.file.name
+    if getattr(process.file_dat, 'copy_contents', False):
+        if not process.file_dat.get_suffix():
+            msg = (f'{process.file_dat.name} copies its contents into its path ({path}), which needs a suffix in the '
+                   'systems data (its own folder, deleted when the DAT is replaced)')
+            raise SeedProcessError(msg)
+        return Path(process.folder) / path
+    return Path(process.folder) / path / process.file_dat.name
 
 
 class DeleteOld(Process):
@@ -124,15 +157,12 @@ class DeleteOld(Process):
 
     def destination(self) -> Path:
         """Parse path."""
-        static_path = self.database_dat.static_path if self.database_dat else None
-        path = self.file_dat.path if self.file_dat.path is not None else static_path
-        if path.startswith(('/', '~')):
-            return Path(path).expanduser()
         if not getattr(self, 'folder', None):
-            return None
-        return Path(self.folder) / path / self.file_dat.file.name \
-            if get_ext(self.file_dat.file) in ('.dat', '.xml') \
-            else Path(self.folder) / path / self.file_dat.name
+            static_path = self.database_dat.static_path if self.database_dat else None
+            path = self.file_dat.path if self.file_dat.path is not None else static_path
+            if not path.startswith(('/', '~')):
+                return None
+        return dat_destination(self)
 
     def process(self) -> str:
         """Delete old dat file."""
@@ -154,7 +184,7 @@ class DeleteOld(Process):
             if old_file == new_file \
                 and self.database_data.get('date', None) == self.file_data.get('date', None) \
                 and self.database_data.get('version', None) == self.file_data.get('version', None) \
-                and not config.getboolean('PROCESS', 'Overwrite', fallback=False) \
+                and not self.overwrite() \
                 and self.database_dat.is_enabled():
                 return 'Exists'
 
@@ -173,13 +203,7 @@ class Copy(Process):
 
     def destination(self) -> Path:
         """Parse path."""
-        static_path = self.database_dat.static_path if self.database_dat else None
-        path = self.file_dat.path if self.file_dat.path is not None else static_path
-        if path.startswith(('/', '~')):
-            return Path(path).expanduser()
-        return Path(self.folder) / path / self.file_dat.file.name \
-            if get_ext(self.file_dat.file) in ('.dat', '.xml') \
-            else Path(self.folder) / path / self.file_dat.name
+        return dat_destination(self)
 
     def process(self) -> str:
         """Copy files."""
@@ -196,7 +220,7 @@ class Copy(Process):
         new_file = destination
 
         if old_file == new_file and destination.exists() \
-            and not config.getboolean('PROCESS', 'Overwrite', fallback=False):
+            and not self.overwrite():
             self.stop = True
             return 'Exists'
 
@@ -204,7 +228,7 @@ class Copy(Process):
             result = 'Created'
         elif old_file != new_file:
             result = 'Updated'
-        elif config.getboolean('PROCESS', 'Overwrite', fallback=False):
+        elif self.overwrite():
             result = 'Overwritten'
         elif not new_file.exists():
             result = 'Updated'
@@ -233,12 +257,16 @@ class SaveToDatabase(Process):
         """Save process to database."""
         try:
             data_to_save = {**self.database_data, **self.file_data}
+            if isinstance(data_to_save.get('parent'), str):
+                data_to_save['parent'] = parents_of(data_to_save['parent'])  # pre-2.0 single parent: now a list
+            if data_to_save.get('reprocess'):
+                data_to_save['reprocess'] = False  # done: it was copied again (an upsert keeps omitted keys)
             instance = Dat(**data_to_save)
             instance.save()
             instance.flush()
             self._database_dat = instance
         except Exception as e:  # noqa: BLE001
-            logger.exception(e)
+            report(e, Path(str(self.file)).name)
             return 'Error'
         else:
             return 'Saved'
@@ -277,8 +305,8 @@ class Deduplicate(Process):
 
     def process(self) -> str:
         """Save process to database."""
-        if parent := getattr(self.database_dat, 'parent', None):
-            merged = Dedupe(self.database_dat, parent)
+        if parents := parents_of(getattr(self.database_dat, 'parent', None)):
+            merged = Dedupe(self.database_dat, parents)
         else:
             return 'Skipped'
         if merged.dedupe() > 0:

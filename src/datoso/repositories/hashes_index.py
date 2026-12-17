@@ -1,8 +1,10 @@
 """Hashes index module."""
 
+HASHES = ('sha256', 'sha1', 'md5', 'crc')  # strongest first
+
 
 class HashesIndex:
-    """Index of hashes."""
+    """Index of roms by hash, used to find duplicates."""
 
     valid_hashes: list
     sha256: dict
@@ -18,27 +20,43 @@ class HashesIndex:
         self.md5 = {}
         self.crc = {}
         self.sizes = {}
-        # self.valid_hashes = ['sha256', 'sha1', 'md5', 'crc']  # noqa: ERA001
-        self.valid_hashes = ['sha1', '@sha1']
+        self.valid_hashes = list(HASHES)
+
+    @staticmethod
+    def normalize(rom: dict) -> dict:
+        """Hashes and size of a rom: ``@`` prefixes stripped, empty values dropped, hashes lowercased."""
+        values = {}
+        for key, value in rom.items():
+            name = key.removeprefix('@')
+            if value in (None, '') or name not in (*HASHES, 'size'):
+                continue
+            values[name] = str(value) if name == 'size' else str(value).lower()
+        return values
+
+    @staticmethod
+    def same(rom: dict, other: dict) -> bool:
+        """Whether two normalized roms agree on size and on every hash both have."""
+        return all(rom[key] == other[key] for key in (*HASHES, 'size') if key in rom and key in other)
 
     def add_rom(self, rom: dict) -> None:
         """Add a rom to the index."""
-        for rom_hash in self.valid_hashes:
-            if rom_hash in rom:
-                if rom_hash not in self.__dict__:
-                    self.__dict__[rom_hash] = {}
-                self.__dict__[rom_hash][rom[rom_hash]] = rom
+        values = self.normalize(rom)
+        for rom_hash in HASHES:
+            if rom_hash in values:
+                getattr(self, rom_hash).setdefault(values[rom_hash], values)
 
-    def has_rom(self, rom: dict, rom_hash: str | None=None) -> bool:
+    def match(self, rom: dict, rom_hash: str | None = None) -> str | None:
+        """Return the strongest hash that matches an indexed rom, or None if it isn't indexed."""
+        values = self.normalize(rom)
+        for name in (rom_hash,) if rom_hash else HASHES:
+            candidate = getattr(self, name).get(values[name]) if name in values else None
+            if candidate and self.same(values, candidate):
+                return name
+        return None
+
+    def has_rom(self, rom: dict, rom_hash: str | None = None) -> bool:
         """Check if a rom exists in the index."""
-        if rom_hash:
-            return rom_hash in rom and rom_hash in self.__dict__ \
-                and rom[rom_hash] in self.__dict__[rom_hash] \
-                and rom['size'] == self.__dict__[rom_hash][rom[rom_hash]]['size']
-        return any((rom_hash in rom and rom_hash in self.__dict__ \
-                    and rom[rom_hash] in self.__dict__[rom_hash] \
-                    and rom['size'] == self.__dict__[rom_hash][rom[rom_hash]]['size']) \
-                    for rom_hash in self.valid_hashes)
+        return self.match(rom, rom_hash) is not None
 
     def get_sha256s(self) -> list:
         """Get the sha256s."""

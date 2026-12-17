@@ -23,6 +23,7 @@ def processed(monkeypatch, tmp_path):
 
     monkeypatch.setattr(seed_module, 'Processor', RecordingProcessor)
     monkeypatch.setattr(seed_module, 'parse_path', lambda _path: tmp_path)
+    monkeypatch.setattr(seed_module.paths, 'download_dir', lambda: tmp_path)
     monkeypatch.setattr(Seed, 'process_action', lambda _self, _processor: [])
     monkeypatch.setattr(Seed, 'get_prefix', lambda _self, _name: 'seed')
 
@@ -85,3 +86,46 @@ def test_decision_uses_the_unfiltered_actions(processed, dats):  # noqa: ARG001
 )
 def test_loads_directories(actions, expected):
     assert Seed.loads_directories(actions) is expected
+
+
+def test_dat_destination_expands_home(monkeypatch, tmp_path):
+    folders: list[str] = []
+
+    class RecordingProcessor:
+        def __init__(self, *, seed, file, actions) -> None:  # noqa: ARG002
+            folders.extend(action['folder'] for action in actions if action['action'] == 'Copy')
+
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setattr(seed_module, 'Processor', RecordingProcessor)
+    monkeypatch.setattr(Seed, 'process_action', lambda _self, _processor: [])
+    monkeypatch.setattr(Seed, 'get_prefix', lambda _self, _name: 'seed')
+    monkeypatch.setattr(Seed, 'get_actions', lambda self: setattr(self, 'actions', {
+        '{dat_origin}': [{'action': 'LoadDatFile', '_class': XMLDatFile}, {'action': 'Copy', 'folder': '{dat_destination}'}],
+    }))
+    monkeypatch.setitem(seed_module.config['PATHS'], 'DownloadPath', str(tmp_path / 'download'))
+    monkeypatch.setitem(seed_module.config['PATHS'], 'DatPath', '~/DatRoot')
+    (tmp_path / 'download' / 'seed' / 'dats').mkdir(parents=True)
+    (tmp_path / 'download' / 'seed' / 'dats' / 'A.dat').write_text('')
+    Seed(name='testseed').process_dats()
+    assert folders == [str(tmp_path / 'DatRoot')]
+
+
+def test_default_dedupe_steps_go_into_every_pipeline(monkeypatch):
+    """AutoMerge/Deduplicate used to be added to the first pipeline only (the others never deduped)."""
+    from datoso.commands.seed import Seed
+    from datoso.configuration import config
+    monkeypatch.setitem(config['PROCESS'], 'AutoMergeEnabled', 'true')
+    monkeypatch.setitem(config['PROCESS'], 'ParentMergeEnabled', 'true')
+    seed = Seed.__new__(Seed)
+    seed.actions = {
+        '{dat_origin}/first': [{'action': 'LoadDatFile'}],
+        '{dat_origin}/second': [{'action': 'LoadDatFile'}],
+        '{dat_origin}/own': [{'action': 'LoadDatFile'}, {'action': 'Deduplicate'}],
+    }
+    seed.add_default_actions()
+    steps = {path: [action['action'] for action in actions] for path, actions in seed.actions.items()}
+    assert steps == {
+        '{dat_origin}/first': ['LoadDatFile', 'AutoMerge', 'Deduplicate'],
+        '{dat_origin}/second': ['LoadDatFile', 'AutoMerge', 'Deduplicate'],
+        '{dat_origin}/own': ['LoadDatFile', 'Deduplicate', 'AutoMerge'],
+    }

@@ -1,9 +1,10 @@
 """Logging configuration for datoso."""
 import logging
+import sys
 
 from datoso.helpers import Bcolors
-from datoso.helpers.file_utils import parse_path
 
+from . import paths
 from .configuration import config
 
 log_level = config['LOG'].get('LogLevel', logging.DEBUG)
@@ -35,29 +36,64 @@ class TrimmedFileHandler(logging.FileHandler):
 
 
 
-class TrimmedStreamHandler(logging.StreamHandler):
-    """Stream handler that allows to stdout while logging."""
+class LiveLine:
+    """Tracks an unfinished status line on stdout (``Processing …``), so log lines start below it."""
 
-    def emit(self, record: str) -> None:
-        """Emit a record.
+    open = False
 
-        If a formatter is specified, it is used to format the record.
-        The record is then written to the stream with a trailing newline.  If
-        exception information is present, it is formatted using
-        traceback.print_exception and appended to the stream.  If the stream
-        has an 'encoding' attribute, it is used to determine how to do the
-        output to the stream.
-        """
+    @classmethod
+    def write(cls, text: str) -> None:
+        """Print ``text`` as the unfinished line."""
+        print(text, end=' ', flush=True)
+        cls.open = True
+
+    @classmethod
+    def end(cls) -> None:
+        """Finish the unfinished line, if there is one."""
+        if cls.open:
+            print(flush=True)
+            cls.open = False
+
+
+class ConsoleHandler(logging.StreamHandler):
+    """Log lines for the console: one per record, on stderr, warnings and errors colored.
+
+    stderr is looked up at write time (unless a stream was set), so rich progress bars that redirect it print the
+    lines above the bars.
+    """
+
+    def __init__(self) -> None:  # noqa: D107
+        self._stream = None
+        super().__init__()
+
+    @property
+    def stream(self) -> object:  # noqa: D102
+        return self._stream or sys.stderr
+
+    @stream.setter
+    def stream(self, value: object) -> None:
+        self._stream = None if value is sys.stderr else value
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Write the record on its own line."""
         try:
-            msg = self.format(record)
-            stream = self.stream
-            # issue 35046: merged two stream.writes into one.
-            stream.write(msg)
+            msg = self.format(record).strip('\n')
+            if not msg:
+                return
+            color = Bcolors.FAIL if record.levelno >= logging.ERROR else \
+                Bcolors.WARNING if record.levelno >= logging.WARNING else ''
+            if color:
+                msg = f'{color}{msg}{Bcolors.ENDC}'
+            LiveLine.end()
+            self.stream.write(msg + self.terminator)
             self.flush()
-        except RecursionError:  # See issue 36272
+        except RecursionError:
             raise
         except Exception:  # noqa: BLE001
             self.handleError(record)
+
+
+TrimmedStreamHandler = ConsoleHandler  # pre-2.0 name
 
 # Get root logger
 logger = logging.getLogger()
@@ -65,9 +101,8 @@ logger.setLevel(logging.DEBUG)
 
 def enable_logging() -> None:
     """Enable logging to file."""
-    log_path = parse_path(config.get('PATHS','DatosoPath', fallback='~/.config/datoso'))
-    log_path.mkdir(parents=True, exist_ok=True)
-    log_file = log_path / config['LOG'].get('LogFile', 'datoso.log')
+    log_file = paths.log_file()
+    log_file.parent.mkdir(parents=True, exist_ok=True)
     file_handler = TrimmedFileHandler(log_file)
     file_handler.setLevel(log_level)
     file_handler.setFormatter(formatter)
@@ -78,7 +113,7 @@ if config.getboolean('LOG', 'Logging', fallback=False):
     enable_logging()
 
 # Create a stream handler
-stream_handler = TrimmedStreamHandler()
+stream_handler = ConsoleHandler()
 stream_handler.setLevel(logging.INFO)
 if config.getboolean('COMMAND', 'Verbose', fallback=False):
     stream_handler.setLevel(logging.DEBUG)

@@ -28,6 +28,8 @@ from rich.text import Text
 from datoso.configuration import config
 from datoso.configuration.logger import stream_handler
 
+logger = logging.getLogger(__name__)
+
 
 def downloader(url: str, destination: str, reporthook: Callable | None=None,  # noqa: PLR0913
                *, filename_from_headers: bool=False, downloader: str | None=None,
@@ -210,12 +212,10 @@ class UrllibDownload(Download):
             local_filename = Path(destination) / headers.get_filename()
             shutil.move(tmp_filename, local_filename)
         except TypeError:
-            logging.exception('Error downloading %s', url)
-            logging.exception('Headers: %s', headers)
+            logger.exception('Error downloading %s (headers: %s)', url, headers)
             return None
         except Exception:
-            logging.exception('Error downloading %s', url)
-            logging.exception('Headers: %s', headers)
+            logger.exception('Error downloading %s (headers: %s)', url, headers)
             return None
         return local_filename
 
