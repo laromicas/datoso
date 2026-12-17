@@ -64,7 +64,7 @@ def test_parent_dedupe_names_the_parent_and_a_second_dedupe_keeps_the_original(t
 def test_doscenter_marker_goes_in_the_comment(tmp_path):
     path = tmp_path / 'doscenter.dat'
     shutil.copy(FIXTURES / 'doscenter.dat', path)
-    text = path.read_text(encoding='utf-8-sig', newline='')
+    text = path.read_bytes().decode('utf-8-sig')  # read_text(newline=) needs Python 3.13
     path.write_text('﻿' + text.replace(')\r\n\r\ngame (', ')\r\n\r\ngame (\r\n    name "dup.zip"\r\n'
                     '    file ( name crack.txt size 390 date 2014/12/06 13:35:22 crc 2b8f9c36 sha1 '
                     '48305d9b885510911637e1664d6e97f4d14425e0 )\r\n)\r\n\r\ngame (', 1), encoding='utf-8', newline='')
