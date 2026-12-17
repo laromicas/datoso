@@ -41,6 +41,9 @@ DAT_FIELDS = [
     'parent', 'version', 'prefix', 'suffix', 'status', 'new_file', 'file', 'mias', 'static_path',
 ]
 
+DEBUG_HELP = 'Debug mode, seeds decide what it does (e.g. nointro pauses on fetch errors)'
+
+
 def initial_setup(args: Namespace) -> None:
     """Apply the global flags that were given."""
     if getattr(args, 'no_color', False) or os.name == 'nt':
@@ -51,6 +54,8 @@ def initial_setup(args: Namespace) -> None:
     if getattr(args, 'verbose', False):
         set_verbosity(logging.DEBUG)
         config['COMMAND']['Verbose'] = 'true'
+    if getattr(args, 'debug', False):
+        config['COMMAND']['Debug'] = 'true'
     if getattr(args, 'overwrite', False):
         config['PROCESS']['Overwrite'] = 'true'
     if getattr(args, 'logging', False):
@@ -70,6 +75,8 @@ GLOBAL_PARAMS = [
            default=False),
     _param('logging', Annotated[bool, typer.Option('--logging', help='Also log to the log file',
                                                    rich_help_panel='Global')], default=False),
+    _param('debug', Annotated[bool, typer.Option('--debug', help=DEBUG_HELP, rich_help_panel='Global')],
+           default=False),
 ]
 GLOBAL_NAMES = [param.name for param in GLOBAL_PARAMS]
 
@@ -135,9 +142,10 @@ def main_callback(
     quiet: Annotated[bool, typer.Option('-q', '--quiet', help='Only show warnings and errors')] = False,
     no_color: Annotated[bool, typer.Option('--no-color', help='Disable colors')] = False,
     logging: Annotated[bool, typer.Option('--logging', help='Also log to the log file')] = False,
+    debug: Annotated[bool, typer.Option('--debug', help=DEBUG_HELP)] = False,
 ) -> None:
     """Update dats from different sources."""
-    initial_setup(Namespace(verbose=verbose, quiet=quiet, no_color=no_color, logging=logging))
+    initial_setup(Namespace(verbose=verbose, quiet=quiet, no_color=no_color, logging=logging, debug=debug))
 
 
 @app.command('log', help='Show log')

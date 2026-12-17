@@ -15,7 +15,7 @@ from datoso.configuration import config
 runner = CliRunner()
 REAL_SETUP = cli.initial_setup
 REAL_INIT_ALL = cli.init_all_seeds
-GLOBALS_OFF = {'verbose': False, 'quiet': False, 'no_color': False, 'logging': False}
+GLOBALS_OFF = {'verbose': False, 'quiet': False, 'no_color': False, 'logging': False, 'debug': False}
 
 
 @pytest.fixture(autouse=True)
@@ -155,6 +155,8 @@ def test_version_and_help():
     (['-v', 'log'], {'verbose': True}),
     (['log', '-v'], {'verbose': True}),
     (['dat', '-a', '-q', '--no-color', '--logging'], {'quiet': True, 'no_color': True, 'logging': True}),
+    (['--debug', 'log'], {'debug': True}),
+    (['log', '--debug'], {'debug': True}),
 ])
 def test_global_flags_before_or_after_command(argv, flags, no_setup, monkeypatch):
     monkeypatch.setattr(cli, 'command_log', mock.Mock())
@@ -171,7 +173,9 @@ def test_initial_setup_applies_flags(monkeypatch):
     monkeypatch.setitem(config['COMMAND'], 'Quiet', 'false')
     monkeypatch.setitem(config['COMMAND'], 'Verbose', 'false')
     monkeypatch.setitem(config['PROCESS'], 'Overwrite', 'false')
-    REAL_SETUP(Namespace(quiet=True, verbose=True, no_color=True, logging=True, overwrite=True))
+    monkeypatch.setitem(config['COMMAND'], 'Debug', 'false')
+    REAL_SETUP(Namespace(quiet=True, verbose=True, no_color=True, logging=True, overwrite=True, debug=True))
+    assert config['COMMAND']['Debug'] == 'true'
     assert config['COMMAND']['Quiet'] == 'true'
     assert config['COMMAND']['Verbose'] == 'true'
     assert config['PROCESS']['Overwrite'] == 'true'

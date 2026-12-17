@@ -891,12 +891,25 @@
     },
     {
         "company": "LeapFrog",
+        "system": "Leapster",
+        "override": {
+            "system": "Leapster Learning Game System"
+        },
+        "system_type": "Console"
+    },
+    {
+        "company": "LeapFrog",
         "system": "LeapPad",
         "system_type": "Console"
     },
     {
         "company": "LeapFrog",
         "system": "Leapster Learning Game System",
+        "system_type": "Console"
+    },
+    {
+        "company": "LeapFrog",
+        "system": "My First LeapPad",
         "system_type": "Console"
     },
     {
@@ -2749,6 +2762,11 @@
             "system": "GameKing",
             "system_type": "Handheld"
         },
+        "system_type": "Handheld"
+    },
+    {
+        "company": "Timetop",
+        "system": "Gameking 3",
         "system_type": "Handheld"
     },
     {

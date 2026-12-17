@@ -206,14 +206,13 @@ class Seed:
         return {}
 
     def add_default_actions(self) -> None:
-        """Add default actions."""
-        for seed_actions in self.actions.values():
-            if config.getboolean('PROCESS', 'AutoMergeEnabled', fallback=False) \
-                and not self.get_action('AutoMerge'):
-                seed_actions.append({ 'action': 'AutoMerge' })
-            if config.getboolean('PROCESS', 'ParentMergeEnabled', fallback=False) \
-                and not self.get_action('Deduplicate'):
-                seed_actions.append({ 'action': 'Deduplicate' })
+        """Add AutoMerge/Deduplicate (when enabled) to every pipeline that doesn't have them already."""
+        for seed_actions in self.actions.values():  # each pipeline on its own, not just the first
+            present = {action.get('action') for action in seed_actions}
+            if config.getboolean('PROCESS', 'AutoMergeEnabled', fallback=False) and 'AutoMerge' not in present:
+                seed_actions.append({'action': 'AutoMerge'})
+            if config.getboolean('PROCESS', 'ParentMergeEnabled', fallback=False) and 'Deduplicate' not in present:
+                seed_actions.append({'action': 'Deduplicate'})
 
     def process_dats(self, fltr: str | None=None, actions_to_execute: list | None=None) -> int:
         """Process dats; return how many failed (a step ended in Error)."""

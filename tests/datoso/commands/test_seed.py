@@ -108,3 +108,24 @@ def test_dat_destination_expands_home(monkeypatch, tmp_path):
     (tmp_path / 'download' / 'seed' / 'dats' / 'A.dat').write_text('')
     Seed(name='testseed').process_dats()
     assert folders == [str(tmp_path / 'DatRoot')]
+
+
+def test_default_dedupe_steps_go_into_every_pipeline(monkeypatch):
+    """AutoMerge/Deduplicate used to be added to the first pipeline only (the others never deduped)."""
+    from datoso.commands.seed import Seed
+    from datoso.configuration import config
+    monkeypatch.setitem(config['PROCESS'], 'AutoMergeEnabled', 'true')
+    monkeypatch.setitem(config['PROCESS'], 'ParentMergeEnabled', 'true')
+    seed = Seed.__new__(Seed)
+    seed.actions = {
+        '{dat_origin}/first': [{'action': 'LoadDatFile'}],
+        '{dat_origin}/second': [{'action': 'LoadDatFile'}],
+        '{dat_origin}/own': [{'action': 'LoadDatFile'}, {'action': 'Deduplicate'}],
+    }
+    seed.add_default_actions()
+    steps = {path: [action['action'] for action in actions] for path, actions in seed.actions.items()}
+    assert steps == {
+        '{dat_origin}/first': ['LoadDatFile', 'AutoMerge', 'Deduplicate'],
+        '{dat_origin}/second': ['LoadDatFile', 'AutoMerge', 'Deduplicate'],
+        '{dat_origin}/own': ['LoadDatFile', 'Deduplicate', 'AutoMerge'],
+    }

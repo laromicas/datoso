@@ -60,6 +60,10 @@ release 2.0.0 (breaking change)
 - DATs are saved atomically (a stopped save keeps the previous file). The dat browser shows restores/dedupes running in
   the background in its title bar (now visible: the filter no longer covers it), and quitting while one runs warns
   first; quitting anyway stops it and marks the DAT to be processed again
+- New global --debug flag (COMMAND.Debug): core only sets it, each seed decides what it does (nointro pauses on fetch
+  errors and asks to continue, retry or stop)
+- Fixed: AutoMergeEnabled / ParentMergeEnabled add AutoMerge / Deduplicate to every pipeline of a seed, not only
+  while the first one lacked them
 
 release 1.3.0
 - Processing skips sub-folders unless the loader takes directories
