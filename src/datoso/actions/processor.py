@@ -18,6 +18,7 @@ class Processor:
 
     _file_dat = None
     _database_dat = None
+    _pending_removal = None
     actions: list = None
     seed = None
     file = None
@@ -37,7 +38,7 @@ class Processor:
                     action['action']](
                         file=self.file, seed=self.seed, previous=self._file_data,
                         _file_dat=self._file_dat, _database_dat=self._database_dat,
-                        **action)
+                        _pending_removal=self._pending_removal, **action)
                 status = action_class.process()
             except Exception as exc:  # noqa: BLE001
                 report(exc, f'{Path(str(self.file)).name} ({action["action"]})')
@@ -46,6 +47,7 @@ class Processor:
             yield status
             self._file_dat = action_class.file_dat
             self._database_dat = action_class.database_dat
+            self._pending_removal = action_class._pending_removal  # noqa: SLF001
             if action_class.stop:
                 break
 
@@ -55,6 +57,7 @@ class Process(ABC):
 
     _file_dat = None
     _database_dat = None
+    _pending_removal = None  # the old DatRoot file DeleteOld replaces: Copy removes it after a good copy
     status = None
     stop = False
 
@@ -103,6 +106,13 @@ class Process(ABC):
     @database_dat.setter
     def database_dat(self, value: Dat | None) -> None:
         self._database_dat = value
+
+    def stored_is_newer(self) -> bool:
+        """Tell whether the placed DAT is newer than this file (then it is skipped); the seed's DAT class may decide."""
+        decide = getattr(self.file_dat, 'stored_is_newer', None)
+        if callable(decide):
+            return decide(self.database_dat.date)
+        return compare_dates(self.database_dat.date, self.file_dat.date)
 
     def overwrite(self) -> bool:
         """Copy even an unchanged DAT: PROCESS.Overwrite, or the DAT is marked for reprocessing."""
@@ -168,7 +178,7 @@ class DeleteOld(Process):
         """Delete old dat file."""
         try:
             if self.database_data and self.database_data.get('date', None) and self.file_data.get('date', None) \
-                and compare_dates(self.database_dat.date, self.file_dat.date):
+                and self.stored_is_newer():
                 self.stop = True
                 return 'No Action Taken, Newer Found'
         except ValueError as e:
@@ -188,13 +198,14 @@ class DeleteOld(Process):
                 and self.database_dat.is_enabled():
                 return 'Exists'
 
-        remove_path(Path(self.database_dat.new_file), remove_empty_parent=True)
         if not self.database_dat.is_enabled():
+            remove_path(Path(self.database_dat.new_file), remove_empty_parent=True)
             self.stop = True
             self.database_dat.new_file = None
             self.database_dat.save()
             self.database_dat.flush()
             return 'Disabled'
+        self._pending_removal = Path(self.database_dat.new_file)  # removed by Copy, after the new copy succeeds
         return 'Deleted'
 
 
@@ -220,34 +231,45 @@ class Copy(Process):
         new_file = destination
 
         if old_file == new_file and destination.exists() \
-            and not self.overwrite():
+            and not self.overwrite() and self._pending_removal is None:
             self.stop = True
             return 'Exists'
 
-        if old_file.name == '':
-            result = 'Created'
-        elif old_file != new_file:
-            result = 'Updated'
-        elif self.overwrite():
-            result = 'Overwritten'
-        elif not new_file.exists():
-            result = 'Updated'
-        else:
-            msg = 'Unknown state'
-            raise TypeError(msg)
+        result = self.change(old_file, new_file)
 
         try:
             if self.database_data \
                 and self.database_data.get('date', None) \
                 and self.file_data.get('date', None) \
-                and compare_dates(self.database_dat.date, self.file_dat.date):
+                and self.stored_is_newer():
                 return 'No Action Taken, Newer Found'
 
             self.database_dat.new_file = destination
             copy_path(origin, destination)
         except ValueError:
             pass
+        else:
+            self.remove_replaced(destination)
         return result
+
+    def change(self, old_file: Path, new_file: Path) -> str:
+        """Name the change the copy makes: Created, Updated or Overwritten."""
+        if old_file.name == '':
+            return 'Created'
+        if old_file != new_file:
+            return 'Updated'
+        if self.overwrite():
+            return 'Overwritten'
+        if not new_file.exists() or self._pending_removal is not None:
+            return 'Updated'
+        msg = 'Unknown state'
+        raise TypeError(msg)
+
+    def remove_replaced(self, destination: Path) -> None:
+        """Remove the old DatRoot file that DeleteOld scheduled, now that the new copy is in place."""
+        old, self._pending_removal = self._pending_removal, None
+        if old is not None and Path(old) != Path(destination):
+            remove_path(old, remove_empty_parent=True)
 
 
 class SaveToDatabase(Process):
