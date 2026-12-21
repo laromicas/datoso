@@ -47,7 +47,7 @@ all = [
     "datoso-seed-redump>=2.0.0b2,<2.0.0b3",
     "datoso-seed-tdc>=2.0.0b2,<2.0.0b3",
     "datoso-seed-translatedenglish>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-vpinmame>=1.4.0,<2",
+    "datoso-seed-vpinmame>=2.0.0b2,<2.0.0b3",
     ]
 eggman = [ "datoso-seed-eggman>=2.0.0b2,<2.0.0b3" ]
 enhanced = [ "datoso-seed-enhanced>=2.0.0b2,<2.0.0b3" ]
@@ -59,7 +59,7 @@ private = [ "datoso-seed-private>=2.0.0b2,<2.0.0b3" ]  # not in "all"
 redump = [ "datoso-seed-redump>=2.0.0b2,<2.0.0b3" ]
 tdc = [ "datoso-seed-tdc>=2.0.0b2,<2.0.0b3" ]
 translatedenglish = [ "datoso-seed-translatedenglish>=2.0.0b2,<2.0.0b3" ]
-vpinmame = [ "datoso-seed-vpinmame>=1.4.0,<2" ]
+vpinmame = [ "datoso-seed-vpinmame>=2.0.0b2,<2.0.0b3" ]
 dev = [
     # code quality
     "ruff>=0.17.6",
