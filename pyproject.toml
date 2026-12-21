@@ -40,24 +40,24 @@ dynamic = ["version"]
 all = [
     "datoso-seed-eggman>=1.4.0,<2",
     "datoso-seed-enhanced>=1.4.0,<2",
-    "datoso-seed-fbneo>=1.4.0,<2",
-    "datoso-seed-lostlevel>=1.4.0,<2",
-    "datoso-seed-nointro>=1.4.0,<2",
-    "datoso-seed-pleasuredome>=1.4.0,<2",
-    "datoso-seed-redump>=1.4.0,<2",
-    "datoso-seed-tdc>=1.4.0,<2",
+    "datoso-seed-fbneo>=2.0.0b2,<2.0.0b3",
+    "datoso-seed-lostlevel>=2.0.0b2,<2.0.0b3",
+    "datoso-seed-nointro>=2.0.0b2,<2.0.0b3",
+    "datoso-seed-pleasuredome>=2.0.0b2,<2.0.0b3",
+    "datoso-seed-redump>=2.0.0b2,<2.0.0b3",
+    "datoso-seed-tdc>=2.0.0b2,<2.0.0b3",
     "datoso-seed-translatedenglish>=1.4.0,<2",
     "datoso-seed-vpinmame>=1.4.0,<2",
     ]
 eggman = [ "datoso-seed-eggman>=1.4.0,<2" ]
 enhanced = [ "datoso-seed-enhanced>=1.4.0,<2" ]
-fbneo = [ "datoso-seed-fbneo>=1.4.0,<2" ]
-lostlevel = [ "datoso-seed-lostlevel>=1.4.0,<2" ]
-nointro = [ "datoso-seed-nointro>=1.4.0,<2" ]
-pleasuredome = [ "datoso-seed-pleasuredome>=1.4.0,<2" ]
+fbneo = [ "datoso-seed-fbneo>=2.0.0b2,<2.0.0b3" ]
+lostlevel = [ "datoso-seed-lostlevel>=2.0.0b2,<2.0.0b3" ]
+nointro = [ "datoso-seed-nointro>=2.0.0b2,<2.0.0b3" ]
+pleasuredome = [ "datoso-seed-pleasuredome>=2.0.0b2,<2.0.0b3" ]
 private = [ "datoso-seed-private>=1.4.0,<2" ]  # not in "all"
-redump = [ "datoso-seed-redump>=1.4.0,<2" ]
-tdc = [ "datoso-seed-tdc>=1.4.0,<2" ]
+redump = [ "datoso-seed-redump>=2.0.0b2,<2.0.0b3" ]
+tdc = [ "datoso-seed-tdc>=2.0.0b2,<2.0.0b3" ]
 translatedenglish = [ "datoso-seed-translatedenglish>=1.4.0,<2" ]
 vpinmame = [ "datoso-seed-vpinmame>=1.4.0,<2" ]
 dev = [
