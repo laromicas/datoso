@@ -27,6 +27,7 @@ from rich.text import Text
 
 from datoso.configuration import config
 from datoso.configuration.logger import stream_handler
+from datoso.errors import DownloadError
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +191,21 @@ class Download:
         """Execute a command."""
         pipes = subprocess.Popen(args, cwd=cwd, text=text, stdout=stdout, stderr=stderr)  # noqa: S603
         std_out, std_err = pipes.communicate()
+        if pipes.returncode:
+            detail = next((line for line in reversed(f'{std_err or ""}\n{std_out or ""}'.splitlines()) if line.strip()),
+                          '')
+            msg = f'{args[0]} exited with code {pipes.returncode}: {detail}'.rstrip(': ')
+            raise DownloadError(msg)
         return std_out, std_err
+
+    def popen_to(self, destination: str | Path, args: list, **kwargs: object) -> tuple:
+        """Run a download into ``destination``; on failure remove the partial file (and aria2c's control file)."""
+        try:
+            return self.popen(args, **kwargs)
+        except DownloadError:
+            for leftover in (Path(destination), Path(f'{destination}.aria2')):
+                leftover.unlink(missing_ok=True)
+            raise
 
 
 class UrllibDownload(Download):
@@ -232,7 +247,7 @@ class WgetDownload(Download):
             std_out, std_err = self.popen(args, cwd=destination)
             return Path(destination) / self.parse_filename(std_err)
         args = ['wget', url, '-O', destination]
-        std_out, std_err = self.popen(args)
+        self.popen_to(destination, args)
         return destination
 
     def parse_filename(self, output: str) -> str:
@@ -252,14 +267,14 @@ class CurlDownload(Download):
         """Download a file."""
         # TODO(laromicas): Add reporthook
         if filename_from_headers:
-            args = ['curl', '-JLOk', url]
+            args = ['curl', '-fJLOk', url]
             std_out, _ = self.popen(args, cwd=destination)
             if not std_out:
                 msg = f'Error downloading file from {url} {std_out}'
                 raise ValueError(msg)
             return Path(destination) / self.parse_filename(std_out)
-        args = ['curl', '-L', url, '-o', destination, '-J', '-L', '-k', '-s']
-        std_out, _ = self.popen(args)
+        args = ['curl', '-f', '-L', url, '-o', destination, '-J', '-L', '-k', '-s']
+        self.popen_to(destination, args)
         return destination
 
     def parse_filename(self, output: str) -> str:
@@ -286,7 +301,7 @@ class Aria2cDownload(Download):
         folder = Path(destination).parent
         file = Path(destination).name
         args = ['aria2c', '-x', '16', url, '-o', file]
-        std_out, std_err = self.popen(args, cwd=folder)
+        self.popen_to(destination, args, cwd=folder)
         return destination
 
     def parse_filename(self, output: str) -> str:

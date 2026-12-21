@@ -19,8 +19,11 @@ from datoso.helpers.download import (
     UrllibDownload,
     WgetDownload,
     CurlDownload,
-    Aria2cDownload
+    Aria2cDownload,
+    Download,
 )
+from datoso.errors import DownloadError, SeedFetchError
+import tempfile
 # calculate_sha1 is not in the current version of download.py read
 # from datoso.helpers.download import calculate_sha1
 
@@ -216,7 +219,7 @@ class TestCurlDownload(TestPopenDownloadBase):
         result = downloader_instance.download(url, destination)
 
         self.assertEqual(result, destination)
-        expected_args = ['curl', '-L', url, '-o', destination, '-J', '-L', '-k', '-s']
+        expected_args = ['curl', '-f', '-L', url, '-o', destination, '-J', '-L', '-k', '-s']
         self.mock_popen.assert_called_once_with(expected_args)
 
     def test_curl_download_filename_from_headers_success(self):
@@ -232,7 +235,7 @@ class TestCurlDownload(TestPopenDownloadBase):
         result = downloader_instance.download(url, destination_dir, filename_from_headers=True)
 
         self.assertEqual(result, expected_final_path)
-        expected_args = ['curl', '-JLOk', url]
+        expected_args = ['curl', '-fJLOk', url]
         self.mock_popen.assert_called_once_with(expected_args, cwd=destination_dir)
 
     def test_curl_download_filename_from_headers_error(self):
@@ -309,3 +312,33 @@ class TestAria2cDownload(TestPopenDownloadBase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestDownloadToolFailures(unittest.TestCase):
+    """B5: a download tool that fails raises DownloadError and leaves no partial file."""
+
+    def test_popen_raises_on_non_zero_exit(self):
+        with self.assertRaises(DownloadError) as context:
+            Download.popen(WgetDownload(), ['sh', '-c', 'echo "404 Not Found" >&2; exit 8'])
+        self.assertIn('sh exited with code 8: 404 Not Found', str(context.exception))
+
+    def test_popen_returns_output_on_success(self):
+        self.assertEqual(Download.popen(WgetDownload(), ['sh', '-c', 'echo ok']), ('ok\n', ''))
+
+    def test_failed_download_removes_the_partial_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'file.zip'
+            control = Path(f'{destination}.aria2')
+            def fail(*_args, **_kwargs):
+                destination.write_text('partial')
+                control.write_text('state')
+                raise DownloadError('wget exited with code 4')
+            for tool in (WgetDownload(), CurlDownload(), Aria2cDownload()):
+                with self.subTest(tool=type(tool).__name__), mock.patch.object(Download, 'popen', side_effect=fail):
+                    with self.assertRaises(DownloadError):
+                        tool.download('http://example.com/file.zip', str(destination))
+                    self.assertFalse(destination.exists())
+                    self.assertFalse(control.exists())
+
+    def test_download_error_is_a_fetch_error(self):
+        self.assertTrue(issubclass(DownloadError, SeedFetchError))
