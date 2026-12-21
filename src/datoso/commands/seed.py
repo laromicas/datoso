@@ -11,7 +11,7 @@ from datoso import __app_name__
 from datoso.actions.processor import Processor
 from datoso.configuration import config, paths
 from datoso.configuration.logger import LiveLine
-from datoso.helpers import Bcolors
+from datoso.helpers import Bcolors, download
 from datoso.helpers.file_utils import parse_path
 from datoso.helpers.plugins import PluginType, installed_seeds
 from datoso.repositories.dat_file import DirMultiDatFile
@@ -118,10 +118,12 @@ class Seed:
         """Return the description of the seed."""
         return self.get_module().__description__
 
-    def fetch(self) -> None:
-        """Fetch seed."""
+    def fetch(self) -> int:
+        """Fetch seed; return how many single downloads failed (the downloaded files are kept for processing)."""
+        download.FAILED_DOWNLOADS.clear()
         fetch = self.get_module('fetch')
         fetch.fetch()
+        return len(download.FAILED_DOWNLOADS)
 
     def cli_hooks(self) -> 'CliHooks':
         """CLI hooks from the seed's optional ``args`` module (import errors propagate)."""

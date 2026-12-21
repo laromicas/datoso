@@ -23,6 +23,7 @@ from datoso.helpers.download import (
     Download,
 )
 from datoso.errors import DownloadError, SeedFetchError
+from datoso.helpers import download as download_module
 import tempfile
 # calculate_sha1 is not in the current version of download.py read
 # from datoso.helpers.download import calculate_sha1
@@ -342,3 +343,31 @@ class TestDownloadToolFailures(unittest.TestCase):
 
     def test_download_error_is_a_fetch_error(self):
         self.assertTrue(issubclass(DownloadError, SeedFetchError))
+
+
+class TestDownloaderKeepsGoing(unittest.TestCase):
+    """One failed file must not stop a seed's other downloads: it is logged, recorded and returns None."""
+
+    def setUp(self):
+        download_module.FAILED_DOWNLOADS.clear()
+
+    @mock.patch('datoso.helpers.download.WgetDownload.download', side_effect=DownloadError('wget exited with code 8'))
+    def test_tool_failure_is_recorded_and_returns_none(self, _mock):
+        self.assertIsNone(downloader('http://example.com/a.zip', 'a.zip', downloader='wget'))
+        self.assertEqual(download_module.FAILED_DOWNLOADS, ['http://example.com/a.zip'])
+
+    def test_urllib_failure_removes_the_partial_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'a.zip'
+            def fail(*_args, **_kwargs):
+                destination.write_text('partial')
+                raise OSError('HTTP Error 404')
+            with mock.patch('datoso.helpers.download.urllib.request.urlretrieve', side_effect=fail):
+                self.assertIsNone(downloader('http://example.com/a.zip', str(destination), downloader='urllib'))
+            self.assertFalse(destination.exists())
+        self.assertEqual(download_module.FAILED_DOWNLOADS, ['http://example.com/a.zip'])
+
+    @mock.patch('datoso.helpers.download.UrllibDownload.download', return_value=None)
+    def test_urllib_header_failure_is_recorded(self, _mock):
+        self.assertIsNone(downloader('http://example.com/b', 'out', filename_from_headers=True, downloader='urllib'))
+        self.assertEqual(download_module.FAILED_DOWNLOADS, ['http://example.com/b'])

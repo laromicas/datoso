@@ -1,4 +1,5 @@
 """Download Helper module."""
+import contextlib
 import logging
 import re
 import shutil
@@ -32,10 +33,36 @@ from datoso.errors import DownloadError
 logger = logging.getLogger(__name__)
 
 
+FAILED_DOWNLOADS: list[str] = []  # URLs that failed; Seed.fetch() clears and reports them
+
+
 def downloader(url: str, destination: str, reporthook: Callable | None=None,  # noqa: PLR0913
                *, filename_from_headers: bool=False, downloader: str | None=None,
-               progress: 'DownloadProgress | None' = None) -> Path:
-    """Download a file from a URL, with a progress bar if ``progress`` is given."""
+               progress: 'DownloadProgress | None' = None) -> Path | None:
+    """Download a file from a URL, with a progress bar if ``progress`` is given.
+
+    A failed download is logged and recorded in ``FAILED_DOWNLOADS`` and returns ``None``, with no partial file left,
+    so a seed that downloads many files keeps the others (and they are processed).
+    """
+    try:
+        result = _download(url, destination, reporthook, filename_from_headers=filename_from_headers,
+                           downloader=downloader, progress=progress)
+    except (DownloadError, OSError) as exc:  # urllib raises HTTPError / URLError, both OSError
+        if not filename_from_headers:
+            with contextlib.suppress(OSError):
+                Path(destination).unlink(missing_ok=True)
+        logger.error('Download failed: %s: %s', url, exc)  # noqa: TRY400
+        FAILED_DOWNLOADS.append(url)
+        return None
+    if result is None:  # urllib with header names logs and returns None
+        FAILED_DOWNLOADS.append(url)
+    return result
+
+
+def _download(url: str, destination: str, reporthook: Callable | None,  # noqa: PLR0913
+              *, filename_from_headers: bool, downloader: str | None,
+              progress: 'DownloadProgress | None') -> Path | None:
+    """Download with the configured tool (raises on failure)."""
     downloader = downloader or config.get('DOWNLOAD', 'PrefferDownloadUtility', fallback='urllib')
     match downloader:
         case 'wget':
