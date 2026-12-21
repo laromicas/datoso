@@ -2,7 +2,7 @@
 from pathlib import Path
 
 # Version of the datoso package
-__version__ = '1.4.0'
+__version__ = '2.0.0b2'
 __app_name__ = 'datoso'
 
 ROOT_FOLDER = Path(__file__).resolve().parent
