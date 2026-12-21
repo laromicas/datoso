@@ -1,4 +1,15 @@
-release 2.0.0 (breaking change)
+release 1.4.0 (also published as 2.0.0b2; the last release compatible with 1.x, the 2.0 overhaul comes next)
+- Fixed: a download that fails in wget/curl/aria2c is an error (it used to leave a partial file that was processed);
+  the other files of the seed are still downloaded and processed, and the run exits 1. curl treats HTTP errors as
+  failures
+- Fixed: an updated DAT replaces the placed copy only after the new copy is in place (a failed copy used to leave
+  the DAT missing from the DatRoot); copies are atomic
+- Fixed: date comparison never crashes; times written with dashes (2026-11-14 21-05-33) compare correctly;
+  release numbers (#3325 + ...) are not compared; unreadable dates are logged
+- Fixed: import skips a seed whose rules fail to load instead of failing
+- Fixed: saving a DAT twice no longer creates a duplicate record
+- Seeds can decide which DAT is newer (stored_is_newer); private uses it for PRIVATE.Prefer (dated or release)
+- Seed and plugin dependencies are capped: datoso>=1.4.0,<2
 - CLI moved from argparse to typer: rich help, -h on every command, shell completion (--install-completion)
 - Seed args.py contract changed: seed_args(parser)/post_parser(args) removed; seeds declare OPTIONS (SeedOption),
   and may add typer options (seed_options) and sub-commands (commands). Old seeds are listed as broken until upgraded
