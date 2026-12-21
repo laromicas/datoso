@@ -1,6 +1,6 @@
 """Database models for the datfile."""
 from dataclasses import dataclass
-from pathlib import PosixPath
+from pathlib import PurePath
 from typing import Any
 
 from dataclasses_json import dataclass_json
@@ -47,21 +47,13 @@ class Base:
             self.__dict__.update(result[0])
 
     def save(self, query: Query=None) -> None:
-        """Save record to the database."""
+        """Save record to the database: upsert on its identity (``query()``), so saving again updates it."""
         self.check_init()
-        if getattr(self, '_id', None):
-            query = Query()
-            self._table.upsert(self.to_dict(), query.id == self._id)
-        else:
-            self._id = self._table.upsert(self.to_dict(), query or self.query())
+        self._table.upsert(self.record(), query or self.query())
 
-    def to_dict(self) -> dict:
-        """Convert to dictionary."""
-        dic = super().to_dict()
-        for key, value in dic.items():
-            if isinstance(value, PosixPath):
-                dic[key] = str(value)
-        return {key: value for key, value in dic.items() if value is not None}
+    def record(self) -> dict:
+        """Return the stored document: every field, paths as text; a ``None`` field clears it."""
+        return {key: str(value) if isinstance(value, PurePath) else value for key, value in self.to_dict().items()}
 
     def set_table(self, table_name: str) -> None:
         """Set the table."""

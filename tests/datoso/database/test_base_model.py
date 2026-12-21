@@ -25,3 +25,22 @@ def test_update_flush_and_remove_work_on_a_fresh_record(table):
     assert table.get(doc_id=doc_id)['parent'] == 'eggman:TeknoParrot Collection'
     Dat(seed='eggman', name='Linux Loader Collection').remove(doc_ids=[doc_id])
     assert len(table) == 0
+
+
+def test_saving_twice_updates_the_record(table):
+    record = Dat(seed='redump', name='Sony - PlayStation')
+    record.save()
+    record.date = '2026-12-19'
+    record.save()
+    assert len(table) == 1
+    assert table.all()[0]['date'] == '2026-12-19'
+
+
+def test_save_stores_paths_as_text_and_none_clears_a_field(table):
+    from pathlib import Path
+    record = Dat(seed='redump', name='Sony - PlayStation', new_file=Path('/DatRoot/x.dat'))
+    record.save()
+    assert table.all()[0]['new_file'] == '/DatRoot/x.dat'
+    record.new_file = None
+    record.save()
+    assert table.all()[0]['new_file'] is None

@@ -198,16 +198,21 @@ def run_seed(args: Namespace) -> bool:
     except Exception as exc:  # noqa: BLE001
         report(exc, f'Errors loading seed {args.seed}')
         return False
+    ok = True
     if getattr(args, 'fetch', False):
         print_banner('Fetching', args.seed)
         try:
-            seed.fetch()
+            failed = seed.fetch()
         except Exception as exc:  # noqa: BLE001
             report(exc, f'Errors fetching {args.seed}')
             logger.info('%s; checking the seed:', ERROR_HINT)
             command_doctor(Namespace(seed=args.seed, repair=False))
             return False
         logger.info('%sFinished fetching %s%s%s', Bcolors.OKBLUE, Bcolors.OKGREEN, args.seed, Bcolors.ENDC)
+        if failed:
+            logger.error('%s: %i download(s) failed (see above); the downloaded files are still processed',
+                         args.seed, failed)
+            ok = False
     if getattr(args, 'process', False):
         print_banner('Processing', args.seed)
         errors = seed.process_dats(fltr=getattr(args, 'filter', None), actions_to_execute=args.actions)
@@ -216,7 +221,7 @@ def run_seed(args: Namespace) -> bool:
             logger.error('Errors processing %s: %i dats failed (see the lines marked Error). %s',
                          args.seed, errors, ERROR_HINT)
             return False
-    return True
+    return ok
 
 
 def command_seed(args: Namespace) -> None:

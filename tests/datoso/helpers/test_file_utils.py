@@ -281,5 +281,46 @@ class TestGetExt(unittest.TestCase): # Does not need TestFileUtilsBase
         self.assertEqual(get_ext(Path("some.folder/file.zip")), ".zip")
 
 
+class TestCopyPathIsAtomic(unittest.TestCase):
+    """B6: a failed copy leaves the previous destination as it was, with no temporary files."""
+
+    def setUp(self):
+        self.temp_dir = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.temp_dir)
+
+    def test_failed_file_copy_keeps_the_old_file(self):
+        source, destination = self.temp_dir / 'new.dat', self.temp_dir / 'out' / 'old.dat'
+        source.write_text('new')
+        destination.parent.mkdir()
+        destination.write_text('old')
+        with mock.patch('datoso.helpers.file_utils.shutil.copy', side_effect=OSError('disk full')), \
+                self.assertRaises(OSError):
+            copy_path(source, destination)
+        self.assertEqual(destination.read_text(), 'old')
+        self.assertEqual(sorted(p.name for p in destination.parent.iterdir()), ['old.dat'])
+
+    def test_failed_folder_copy_keeps_the_old_folder(self):
+        source, destination = self.temp_dir / 'src', self.temp_dir / 'dest'
+        source.mkdir()
+        (source / 'a.dat').write_text('new')
+        destination.mkdir()
+        (destination / 'b.dat').write_text('old')
+        with mock.patch('datoso.helpers.file_utils.shutil.copytree', side_effect=OSError('disk full')), \
+                self.assertRaises(OSError):
+            copy_path(source, destination)
+        self.assertEqual([p.name for p in destination.iterdir()], ['b.dat'])
+        self.assertEqual(sorted(p.name for p in self.temp_dir.iterdir()), ['dest', 'src'])
+
+    def test_file_is_replaced(self):
+        source, destination = self.temp_dir / 'new.dat', self.temp_dir / 'old.dat'
+        source.write_text('new')
+        destination.write_text('old')
+        copy_path(source, destination)
+        self.assertEqual(destination.read_text(), 'new')
+        self.assertFalse((self.temp_dir / 'old.dat.datoso-tmp').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

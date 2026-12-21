@@ -24,20 +24,33 @@ def atomic_open(path: str | Path, mode: str = 'w', **kwargs: object) -> Iterator
 
 
 def copy_path(origin: str | Path, destination: str | Path) -> None:
-    """Copy file to destination."""
-    Path(destination).parent.mkdir(parents=True, exist_ok=True)
+    """Copy a file or folder to ``destination``, replacing it only when the copy is complete.
+
+    An interrupted or failed copy leaves the previous ``destination`` untouched.
+    """
+    origin, destination = Path(origin), Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(f'{destination.name}.datoso-tmp')
     try:
-        if Path(origin).is_dir():
-            with suppress(FileNotFoundError):
-                shutil.rmtree(destination)
-            shutil.copytree(origin, destination)
+        if origin.resolve() == destination.resolve():
+            return
+        if origin.is_dir():
+            remove_path(temporary)
+            shutil.copytree(origin, temporary)
+            previous = destination.with_name(f'{destination.name}.datoso-old')
+            remove_path(previous)
+            if destination.exists():
+                destination.replace(previous)
+            temporary.replace(destination)
+            remove_path(previous)
         else:
-            shutil.copy(origin, destination)
-    except shutil.SameFileError:
-        pass
+            shutil.copy(origin, temporary)
+            temporary.replace(destination)
     except FileNotFoundError:
         msg = f'File {origin} not found.'
         raise FileNotFoundError(msg) from None
+    finally:
+        remove_path(temporary)
 
 def remove_folder(path: str | Path) -> None:
     """Remove folder."""

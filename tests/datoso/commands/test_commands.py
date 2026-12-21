@@ -286,12 +286,29 @@ class TestCommandSeed(TestCommandsBase):
     @mock.patch('datoso.commands.commands.command_doctor')
     @mock.patch('datoso.commands.commands.sys.exit')
     def test_seed_fetch_success(self, mock_sys_exit, mock_command_doctor, mock_Seed_class, mock_parse):
+        mock_Seed_class.return_value.fetch.return_value = 0
         printed = self._run(fetch=True)
         mock_Seed_class.assert_called_once_with(name="myseed")
         mock_Seed_class.return_value.fetch.assert_called_once()
         mock_command_doctor.assert_not_called()
         mock_sys_exit.assert_not_called()
         assert any("Finished fetching" in line and "myseed" in line for line in printed)
+
+    @mock.patch('datoso.commands.commands.command_seed_parse_actions')
+    @mock.patch('datoso.commands.commands.Seed')
+    @mock.patch('datoso.commands.commands.command_doctor')
+    @mock.patch('datoso.commands.commands.sys.exit')
+    def test_failed_downloads_still_process_the_others(self, mock_sys_exit, mock_command_doctor, mock_Seed_class,
+                                                       mock_parse):
+        seed = mock_Seed_class.return_value
+        seed.fetch.return_value = 2
+        seed.process_dats.return_value = 0
+        self._run(fetch=True, process=True)
+        seed.process_dats.assert_called_once()
+        mock_command_doctor.assert_not_called()
+        mock_sys_exit.assert_called_once_with(1)
+        self.mock_logger.error.assert_any_call(
+            '%s: %i download(s) failed (see above); the downloaded files are still processed', 'myseed', 2)
 
     @mock.patch('datoso.commands.commands.report')
     @mock.patch('datoso.commands.commands.command_seed_parse_actions')

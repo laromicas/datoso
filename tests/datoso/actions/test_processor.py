@@ -75,56 +75,19 @@ class MockDatFile(DatFileRepo): # Inherit to satisfy type checks if any, but ove
         return {k: v for k, v in data.items() if v is not None}
 
 class MockDatDB(DatModel):
-    def __init__(self, **kwargs):
-        name_arg = kwargs.pop('name', "mock_dat_db_default_name")
-        seed_arg = kwargs.pop('seed', "mock_dat_db_default_seed")
+    """The real Dat model (B12): only its database calls are mocked; ``enabled=False`` sets ``status``."""
 
-        super().__init__(name=name_arg, seed=seed_arg)
-
-        self.id = kwargs.get('id', None)
-        self.new_file = kwargs.get('new_file', None)
-        self.date = kwargs.get('date', "2023-01-01")
-        self.enabled = kwargs.get('enabled', True)
-        self.automerge = kwargs.get('automerge', False)
-        self.parent_id = kwargs.get('parent_id', None)
-        self.parent = kwargs.get('parent', None)
-        self.static_path = kwargs.get('static_path', "db_static_path/")
-        self.company = kwargs.get('company', None)
-        self.system = kwargs.get('system', None)
-        self.version = kwargs.get('version', None)
-        self.comment = kwargs.get('comment', None)
-
-        for k,v in kwargs.items():
-            setattr(self,k,v)
-
-        self.name = name_arg # Ensure these are set on instance even if super() does something different
-        self.seed = seed_arg
-
+    def __init__(self, *, enabled=True, **kwargs):
+        kwargs.setdefault('name', 'mock_dat_db_default_name')
+        kwargs.setdefault('seed', 'mock_dat_db_default_seed')
+        kwargs.setdefault('date', '2023-01-01')
+        kwargs.setdefault('static_path', 'db_static_path/')
+        super().__init__(**kwargs)
+        if not enabled:
+            self.status = 'disabled'
         self.load = mock.Mock()
         self.save = mock.Mock()
         self.flush = mock.Mock()
-
-    def to_dict(self):
-        data = {}
-        attrs_to_dict = ['id', 'name', 'seed', 'new_file', 'date', 'enabled', 'automerge', 'parent_id',
-                         'static_path', 'company', 'system', 'version', 'comment']
-        for attr in attrs_to_dict:
-            if hasattr(self, attr):
-                val = getattr(self, attr)
-                if attr == 'new_file' and isinstance(val, Path):
-                    data[attr] = str(val)
-                else:
-                    data[attr] = val
-
-        for k,v in self.__dict__.items():
-            if k not in data and not k.startswith('_') and \
-               k not in DatModel.__dict__ and \
-               k not in ['metadata', 'registry', '_sa_instance_state', 'parent', 'seed_obj', 'seed_id', 'dat_file_id', 'load', 'save', 'flush']:
-                 data[k] = v
-        return data
-
-    def is_enabled(self):
-        return self.enabled
 
 
 # Mock Action Classes
@@ -322,11 +285,10 @@ class TestProcessBaseClass(unittest.TestCase):
     def test_database_data_property(self):
         process_instance = self.ConcreteProcess(file=self.mock_file_path, name=self.default_name, seed=self.default_seed)
         process_instance._file_dat = MockDatFile(file=self.mock_file_path, name="filedatname", seed=self.default_seed)
-        mock_db_dat_instance = MockDatDB(name="db_name_override", db_field="db_value", system="SNES", seed=self.default_seed)
+        mock_db_dat_instance = MockDatDB(name="db_name_override", system="SNES", seed=self.default_seed)
         process_instance._database_dat = mock_db_dat_instance
         data = process_instance.database_data
         self.assertEqual(data['name'], "db_name_override")
-        self.assertEqual(data.get('db_field'), "db_value") # Use .get for custom fields
         self.assertEqual(data['system'], "SNES")
         self.assertEqual(data['seed'], self.default_seed)
 
@@ -337,6 +299,30 @@ class TestProcessBaseClass(unittest.TestCase):
         process_instance.database_dat = new_db_dat
         self.assertEqual(process_instance._database_dat.name, "manually_set_db.dat")
         self.assertIs(process_instance.database_dat, new_db_dat)
+
+
+class TestStoredIsNewer(unittest.TestCase):
+    """The seed's DAT class may decide which DAT is newer (private's Prefer)."""
+
+    def _process(self, file_dat):
+        process = DeleteOld(file='f.dat', seed='s', name='n')
+        process._file_dat = file_dat
+        process._database_dat = MockDatDB(name='n', seed='s', date='#3452 + z1757')
+        return process
+
+    @mock.patch('datoso.actions.processor.compare_dates', return_value=True)
+    def test_default_uses_compare_dates(self, mock_compare_dates):
+        file_dat = MockDatFile(file='f.dat', name='n', seed='s', date='20261217-063752')
+        self.assertTrue(self._process(file_dat).stored_is_newer())
+        mock_compare_dates.assert_called_once_with('#3452 + z1757', '20261217-063752')
+
+    @mock.patch('datoso.actions.processor.compare_dates')
+    def test_the_dat_class_decides(self, mock_compare_dates):
+        file_dat = MockDatFile(file='f.dat', name='n', seed='s', date='20261217-063752')
+        file_dat.stored_is_newer = mock.Mock(return_value=False)
+        self.assertFalse(self._process(file_dat).stored_is_newer())
+        file_dat.stored_is_newer.assert_called_once_with('#3452 + z1757')
+        mock_compare_dates.assert_not_called()
 
 
 class TestLoadDatFileAction(unittest.TestCase):
@@ -482,13 +468,14 @@ class TestDeleteOldAction(unittest.TestCase):
                                                 'new_file': self.db_dat_path_str}):
             result = action.process()
         self.assertEqual(result, "Deleted")
-        mock_remove_path.assert_called_once()
+        mock_remove_path.assert_not_called()  # B6: Copy removes it after the new copy
+        self.assertEqual(action._pending_removal, Path(self.db_dat_path_str))
 
     @mock.patch('datoso.actions.processor.compare_dates', return_value=False)
     @mock.patch('datoso.actions.processor.remove_path') # Mock remove_path
     @mock.patch('pathlib.Path.mkdir') # Mock mkdir
     def test_process_dat_disabled(self, mock_mkdir, mock_remove_path, mock_compare_dates):
-        self.db_dat.enabled = False
+        self.db_dat.status = 'disabled'
         action = self._create_action()
         result = action.process()
         self.assertEqual(result, "Disabled")
@@ -507,7 +494,8 @@ class TestDeleteOldAction(unittest.TestCase):
         result = action.process()
         self.assertEqual(result, "Deleted")
         self.assertFalse(action.stop)
-        mock_remove_path.assert_called_once_with(Path(self.db_dat_path_str), remove_empty_parent=True)
+        mock_remove_path.assert_not_called()  # B6: Copy removes it after the new copy
+        self.assertEqual(action._pending_removal, Path(self.db_dat_path_str))
 
     @mock.patch('datoso.actions.processor.compare_dates', side_effect=ValueError("Date parse error"))
     @mock.patch.object(datoso_logger, 'exception')
@@ -586,7 +574,7 @@ class TestCopyAction(unittest.TestCase):
     @mock.patch('datoso.actions.processor.copy_path')
     @mock.patch('pathlib.Path.mkdir')
     def test_process_dat_disabled(self, mock_mkdir, mock_copy_path):
-        self.db_dat.enabled = False
+        self.db_dat.status = 'disabled'
         action = self._create_action()
         result = action.process()
         self.assertEqual(result, "Ignored")
@@ -640,6 +628,48 @@ class TestCopyAction(unittest.TestCase):
         self.assertEqual(result, "Updated")
         mock_copy_path.assert_called_once_with(self.source_file_path, self.expected_destination)
         self.assertEqual(str(action.database_dat.new_file), str(self.expected_destination))
+
+    @mock.patch('datoso.actions.processor.compare_dates', return_value=False)
+    @mock.patch('datoso.actions.processor.remove_path')
+    @mock.patch('datoso.actions.processor.copy_path')
+    @mock.patch('pathlib.Path.mkdir')
+    def test_replaced_file_is_removed_after_the_copy(self, mock_mkdir, mock_copy_path, mock_remove_path, mock_compare_dates):
+        calls = mock.Mock()
+        calls.attach_mock(mock_copy_path, 'copy')
+        calls.attach_mock(mock_remove_path, 'remove')
+        action = self._create_action()
+        action._pending_removal = Path(self.db_dat_current_path_str)
+        self.assertEqual(action.process(), "Updated")
+        self.assertEqual(calls.mock_calls, [
+            mock.call.copy(self.source_file_path, self.expected_destination),
+            mock.call.remove(Path(self.db_dat_current_path_str), remove_empty_parent=True)])
+        self.assertIsNone(action._pending_removal)
+
+    @mock.patch('datoso.actions.processor.compare_dates', return_value=False)
+    @mock.patch('datoso.actions.processor.remove_path')
+    @mock.patch('datoso.actions.processor.copy_path', side_effect=OSError('disk full'))
+    @mock.patch('pathlib.Path.mkdir')
+    def test_failed_copy_keeps_the_old_file(self, mock_mkdir, mock_copy_path, mock_remove_path, mock_compare_dates):
+        action = self._create_action()
+        action._pending_removal = Path(self.db_dat_current_path_str)
+        with self.assertRaises(OSError):
+            action.process()
+        mock_remove_path.assert_not_called()
+
+    @mock.patch('datoso.actions.processor.compare_dates', return_value=False)
+    @mock.patch('datoso.configuration.config.getboolean', return_value=False)
+    @mock.patch('pathlib.Path.exists', return_value=True)
+    @mock.patch('datoso.actions.processor.remove_path')
+    @mock.patch('datoso.actions.processor.copy_path')
+    @mock.patch('pathlib.Path.mkdir')
+    def test_same_path_replacement_is_copied_not_skipped(self, mock_mkdir, mock_copy_path, mock_remove_path,
+                                                         mock_path_exists, mock_getboolean, mock_compare_dates):
+        self.db_dat.new_file = str(self.expected_destination)
+        action = self._create_action()
+        action._pending_removal = self.expected_destination
+        self.assertEqual(action.process(), "Updated")
+        mock_copy_path.assert_called_once_with(self.source_file_path, self.expected_destination)
+        mock_remove_path.assert_not_called()  # same path: the atomic copy replaced it
 
     @mock.patch('datoso.actions.processor.compare_dates', return_value=False)
     @mock.patch('datoso.configuration.config.getboolean', return_value=True)

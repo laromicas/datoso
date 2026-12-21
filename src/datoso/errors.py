@@ -12,6 +12,10 @@ class SeedFetchError(SeedError):
     """The fetch can't complete (site down, captcha, missing tool…); core stops that seed's fetch."""
 
 
+class DownloadError(SeedFetchError):
+    """A download tool (wget, curl, aria2c) failed: its exit code was not 0."""
+
+
 class SeedProcessError(SeedError):
     """One DAT can't be processed; core marks that DAT as Error and continues with the next one."""
 
