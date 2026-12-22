@@ -1,3 +1,7 @@
+release 1.4.1
+- Fixed: copying a file onto a folder puts it inside the folder again (1.4.0 failed, e.g. eggman's backup of its
+  text files, so its fetch ended in an error and nothing was processed)
+
 release 1.4.0 (also published as 2.0.0b2; the last release compatible with 1.x, the 2.0 overhaul comes next)
 - Fixed: a download that fails in wget/curl/aria2c is an error (it used to leave a partial file that was processed);
   the other files of the seed are still downloaded and processed, and the run exits 1. curl treats HTTP errors as
