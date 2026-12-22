@@ -313,6 +313,14 @@ class TestCopyPathIsAtomic(unittest.TestCase):
         self.assertEqual([p.name for p in destination.iterdir()], ['b.dat'])
         self.assertEqual(sorted(p.name for p in self.temp_dir.iterdir()), ['dest', 'src'])
 
+    def test_file_onto_a_folder_goes_inside_it(self):
+        source, folder = self.temp_dir / 'notes.txt', self.temp_dir / 'backup'
+        source.write_text('new')
+        folder.mkdir()
+        copy_path(source, folder)
+        self.assertEqual((folder / 'notes.txt').read_text(), 'new')
+        self.assertEqual([p.name for p in folder.iterdir()], ['notes.txt'])
+
     def test_file_is_replaced(self):
         source, destination = self.temp_dir / 'new.dat', self.temp_dir / 'old.dat'
         source.write_text('new')
