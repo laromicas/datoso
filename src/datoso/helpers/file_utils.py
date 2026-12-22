@@ -26,9 +26,12 @@ def atomic_open(path: str | Path, mode: str = 'w', **kwargs: object) -> Iterator
 def copy_path(origin: str | Path, destination: str | Path) -> None:
     """Copy a file or folder to ``destination``, replacing it only when the copy is complete.
 
-    An interrupted or failed copy leaves the previous ``destination`` untouched.
+    A file copied onto an existing folder goes inside it. An interrupted or failed copy leaves the previous
+    ``destination`` untouched.
     """
     origin, destination = Path(origin), Path(destination)
+    if destination.is_dir() and not origin.is_dir():  # a file onto a folder goes inside it, as shutil.copy does
+        destination /= origin.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(f'{destination.name}.datoso-tmp')
     try:
