@@ -154,11 +154,15 @@ class Context:
             self.coverage.folders = {}
         self.coverage.folders[clean_folder(folder)] = None if names is None else sorted(names)
 
-    def failed(self, folder: str, error: BaseException | str) -> None:
+    def failed(self, folder: str, error: BaseException | str, *, keep_new: bool = False) -> None:
         """See ``FetchContext.failed``."""
         folder = clean_folder(folder)
         self.log.error('%s: %s', folder or 'fetch', error)
         before = self.coverage.failed.get(folder)
+        if keep_new and (before is None or folder in self.coverage.partial):
+            self.coverage.partial.add(folder)
+        else:
+            self.coverage.partial.discard(folder)
         self.coverage.failed[folder] = f'{before}; {error}' if before else str(error)
 
     def progress(self, label: str, done: int, total: int | None = None) -> None:

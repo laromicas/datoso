@@ -1,0 +1,3644 @@
+[
+ {
+  "company": "Acorn",
+  "system": "Archimedes",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Acorn",
+  "system": "Archimedes & Risc PC",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Acorn",
+  "system": "Atom",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Acorn",
+  "system": "Risc PC",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Acorn RISC OS",
+  "system": "Flash Media",
+  "system_type": "Computer",
+  "override": {
+   "company": "Acorn",
+   "system": "Risc PC",
+   "suffix": "Flash Media"
+  }
+ },
+ {
+  "company": "ACT",
+  "system": "Apricot PC Xi",
+  "system_type": "Computer"
+ },
+ {
+  "company": "American Laser Games",
+  "system": "3DO-based Arcade",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Amstrad",
+  "system": "CPC",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Amstrad",
+  "system": "CPC (CDT)",
+  "system_type": "Computer",
+  "override": {
+   "company": "Amstrad",
+   "system": "CPC",
+   "suffix": "CDT"
+  }
+ },
+ {
+  "company": "Amstrad",
+  "system": "CPC (CPR)",
+  "system_type": "Computer",
+  "override": {
+   "company": "Amstrad",
+   "system": "CPC",
+   "suffix": "CPR"
+  }
+ },
+ {
+  "company": "Amstrad",
+  "system": "CPC (DSK)",
+  "system_type": "Computer",
+  "override": {
+   "company": "Amstrad",
+   "system": "CPC",
+   "suffix": "DSK"
+  }
+ },
+ {
+  "company": "Amstrad",
+  "system": "CPC (SNA)",
+  "system_type": "Computer",
+  "override": {
+   "company": "Amstrad",
+   "system": "CPC",
+   "suffix": "SNA"
+  }
+ },
+ {
+  "company": "Analogue",
+  "system": "Analogue Pocket",
+  "system_type": "Console"
+ },
+ {
+  "company": "APF",
+  "system": "Imagination Machine",
+  "system_type": "Console"
+ },
+ {
+  "company": "APF",
+  "system": "MP-1000",
+  "system_type": "Console"
+ },
+ {
+  "company": "Apple",
+  "system": "Apple I",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Apple",
+  "system": "I",
+  "system_type": "Computer",
+  "override": {
+   "company": "Apple",
+   "system": "Apple I"
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "Apple II",
+  "system_type": "Computer"
+ },
+ {
+  "company": null,
+  "system": "Apple II",
+  "system_type": "Computer",
+  "override": {
+   "company": "Apple",
+   "system": "Apple II"
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "II",
+  "system_type": "Computer",
+  "override": {
+   "company": "Apple",
+   "system": "Apple II"
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "Apple II Plus",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Apple",
+  "system": "II Plus",
+  "system_type": "Computer",
+  "override": {
+   "company": "Apple",
+   "system": "Apple II Plus"
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "Apple IIe",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Apple",
+  "system": "IIe",
+  "system_type": "Computer",
+  "override": {
+   "company": "Apple",
+   "system": "Apple IIe"
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "Apple IIGS",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Apple",
+  "system": "IIGS",
+  "system_type": "Computer",
+  "override": {
+   "company": "Apple",
+   "system": "Apple IIGS"
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "Macintosh",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "SBI Subchannels": {
+     "suffix": "SBI Subchannels"
+    }
+   }
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "Newton",
+  "system_type": "Mobile"
+ },
+ {
+  "company": "Handheld-Apple",
+  "system": "Newton",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Apple",
+   "system": "Newton"
+  }
+ },
+ {
+  "company": "Apple-Bandai",
+  "system": "Pippin",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Apple",
+  "system": "Pippin",
+  "system_type": "Console",
+  "override": {
+   "company": "Apple-Bandai",
+   "system": "Pippin"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Bandai",
+  "system": "Pippin",
+  "system_type": "Console",
+  "override": {
+   "company": "Apple-Bandai",
+   "system": "Pippin"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Arduboy Inc",
+  "system": "Arduboy",
+  "system_type": "Console"
+ },
+ {
+  "company": "Arduboy Inc.",
+  "system": "Arduboy",
+  "system_type": "Console",
+  "override": {
+   "company": "Arduboy Inc",
+   "system": "Arduboy"
+  }
+ },
+ {
+  "company": "Arduboy Inc",
+  "system": "Arduboy FX",
+  "system_type": "Console"
+ },
+ {
+  "company": "Arduboy Inc.",
+  "system": "Arduboy FX",
+  "system_type": "Console",
+  "override": {
+   "company": "Arduboy Inc",
+   "system": "Arduboy FX"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "2600",
+  "system_type": "Console"
+ },
+ {
+  "company": "Atari",
+  "system": "Atari 2600",
+  "system_type": "Console",
+  "override": {
+   "company": "Atari",
+   "system": "2600"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "5200",
+  "system_type": "Console"
+ },
+ {
+  "company": "Atari",
+  "system": "Atari 5200",
+  "system_type": "Console",
+  "override": {
+   "company": "Atari",
+   "system": "5200"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "7800",
+  "system_type": "Console"
+ },
+ {
+  "company": "Atari",
+  "system": "Atari 7800",
+  "system_type": "Console",
+  "override": {
+   "company": "Atari",
+   "system": "7800"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "8-bit Family",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies"
+   }
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "Jaguar",
+  "system_type": "Console"
+ },
+ {
+  "company": "Atari",
+  "system": "Atari Jaguar",
+  "system_type": "Console",
+  "override": {
+   "company": "Atari",
+   "system": "Jaguar"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "Jaguar CD",
+  "system_type": "Console"
+ },
+ {
+  "company": "Atari",
+  "system": "Atari Jaguar CD",
+  "system_type": "Console",
+  "override": {
+   "company": "Atari",
+   "system": "Jaguar CD"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "Jaguar CD Interactive Multimedia System",
+  "system_type": "Console",
+  "override": {
+   "company": "Atari",
+   "system": "Jaguar CD"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "Lynx",
+  "system_type": "Console"
+ },
+ {
+  "company": "Atari",
+  "system": "Atari Lynx",
+  "system_type": "Console",
+  "override": {
+   "company": "Atari",
+   "system": "Lynx"
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "ST",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "Atari ST",
+  "system_type": "Computer",
+  "override": {
+   "company": "Atari",
+   "system": "ST"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "ST Series",
+  "system_type": "Computer",
+  "override": {
+   "company": "Atari",
+   "system": "ST"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Atari",
+  "system": "ST series",
+  "system_type": "Computer",
+  "override": {
+   "company": "Atari",
+   "system": "ST"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Bally",
+  "system": "Astrocade",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Cartridges"
+   }
+  }
+ },
+ {
+  "company": "Bandai",
+  "system": "Design Master Denshi Mangajuku",
+  "system_type": "Console"
+ },
+ {
+  "company": "Bandai",
+  "system": "Gundam RX-78",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Bandai",
+  "system": "Little Jammer",
+  "system_type": "Console"
+ },
+ {
+  "company": null,
+  "system": "Bandai Little Jammer",
+  "system_type": "Console",
+  "override": {
+   "company": "Bandai",
+   "system": "Little Jammer"
+  }
+ },
+ {
+  "company": "Bandai",
+  "system": "Little Jammer Pro",
+  "system_type": "Console"
+ },
+ {
+  "company": null,
+  "system": "Bandai Little Jammer Pro",
+  "system_type": "Console",
+  "override": {
+   "company": "Bandai",
+   "system": "Little Jammer Pro"
+  }
+ },
+ {
+  "company": "Bandai",
+  "system": "Playdia Quick Interactive System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Bandai",
+  "system": "WonderSwan",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Bandai",
+  "system": "WonderSwan Color",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Benesse",
+  "system": "Pocket Challenge V2",
+  "system_type": "Console"
+ },
+ {
+  "company": "Benesse",
+  "system": "Pocket Challenge W",
+  "system_type": "Console"
+ },
+ {
+  "company": "Bit Corporation",
+  "system": "Gamate",
+  "system_type": "Console"
+ },
+ {
+  "company": "Blaze Entertainment",
+  "system": "Evercade",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Capcom",
+  "system": "Play System III",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Casio",
+  "system": "Loopy",
+  "system_type": "Console"
+ },
+ {
+  "company": "Casio",
+  "system": "PV-1000",
+  "system_type": "Console"
+ },
+ {
+  "company": "Coleco",
+  "system": "ColecoVision",
+  "system_type": "Console"
+ },
+ {
+  "company": "Commodore",
+  "system": "Amiga",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies"
+   }
+  }
+ },
+ {
+  "company": "Commodore",
+  "system": "Amiga CD",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Non-Redump",
+  "system": "Commodore - Amiga CD",
+  "system_type": "Computer",
+  "override": {
+   "company": "Commodore",
+   "system": "Amiga CD",
+   "suffix": "ExtraDiscs"
+  }
+ },
+ {
+  "company": "Commodore",
+  "system": "Amiga CD32",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Commodore",
+  "system": "Amiga CDTV",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Commodore",
+  "system": "Commodore 64",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Cartridges"
+   }
+  }
+ },
+ {
+  "company": "Commodore",
+  "system": "Plus-4",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Commodore",
+  "system": "VIC-20",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Cybiko",
+  "system": "Cybiko",
+  "system_type": "PDA"
+ },
+ {
+  "company": "Handheld",
+  "system": "Cybiko",
+  "system_type": "PDA",
+  "override": {
+   "company": "Cybiko",
+   "system": "Cybiko"
+  }
+ },
+ {
+  "company": "Digital Media Cartridge",
+  "system": "Firecore",
+  "system_type": "Console"
+ },
+ {
+  "company": "Elektor",
+  "system": "TV Games Computer",
+  "system_type": "Computer"
+ },
+ {
+  "company": null,
+  "system": "Elektor TV Games Computer",
+  "system_type": "Computer",
+  "override": {
+   "company": "Elektor",
+   "system": "TV Games Computer"
+  }
+ },
+ {
+  "company": "Emerson",
+  "system": "Arcadia 2001",
+  "system_type": "Console"
+ },
+ {
+  "company": "Entex",
+  "system": "Adventure Vision",
+  "system_type": "Console"
+ },
+ {
+  "company": "Epoch",
+  "system": "Game Pocket Computer",
+  "system_type": "Console"
+ },
+ {
+  "company": "Epoch",
+  "system": "Super Cassette Vision",
+  "system_type": "Console"
+ },
+ {
+  "company": "Fairchild",
+  "system": "Channel F",
+  "system_type": "Console"
+ },
+ {
+  "company": "Fujitsu",
+  "system": "FM-7",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Fujitsu",
+  "system": "FM-Towns",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Fujitsu",
+  "system": "FM Towns",
+  "system_type": "Computer",
+  "override": {
+   "company": "Fujitsu",
+   "system": "FM-Towns"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Fujitsu",
+  "system": "FM Towns series",
+  "system_type": "Computer",
+  "override": {
+   "company": "Fujitsu",
+   "system": "FM-Towns"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Fujitsu",
+  "system": "FM77AV",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Fujitsu",
+  "system": "FMR50",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Fukutake Publishing",
+  "system": "StudyBox",
+  "system_type": "Console"
+ },
+ {
+  "company": "Funtech",
+  "system": "Super Acan",
+  "system_type": "Console"
+ },
+ {
+  "company": "funworld",
+  "system": "Photo Play",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "FuRyu",
+  "system": "Katy",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "FuRyu & Omron",
+  "system": "Purikura",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "GamePark",
+  "system": "GP2X",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "GamePark",
+  "system": "GP32",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "GCE",
+  "system": "Vectrex",
+  "system_type": "Console"
+ },
+ {
+  "company": "Google",
+  "system": "Android",
+  "system_type": "Phone"
+ },
+ {
+  "company": "Hartung",
+  "system": "Game Master",
+  "system_type": "Console"
+ },
+ {
+  "company": "Hasbro",
+  "system": "iON Educational Gaming System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Hasbro",
+  "system": "VideoNow",
+  "system_type": "Video",
+  "override": {
+   "modifier": "Video"
+  }
+ },
+ {
+  "company": "Hasbro",
+  "system": "VideoNow Color",
+  "system_type": "Video",
+  "override": {
+   "modifier": "Video"
+  }
+ },
+ {
+  "company": "Hasbro",
+  "system": "VideoNow Jr",
+  "system_type": "Video",
+  "override": {
+   "modifier": "Video"
+  }
+ },
+ {
+  "company": "Hasbro",
+  "system": "VideoNow Jr.",
+  "system_type": "Video",
+  "override": {
+   "modifier": "Video",
+   "company": "Hasbro",
+   "system": "VideoNow Jr"
+  }
+ },
+ {
+  "company": "Hasbro",
+  "system": "VideoNow XP",
+  "system_type": "Video",
+  "override": {
+   "modifier": "Video"
+  }
+ },
+ {
+  "company": "Hitachi",
+  "system": "S1",
+  "system_type": "Computer"
+ },
+ {
+  "company": "IBM",
+  "system": "PC and Compatibles",
+  "system_type": "Computer"
+ },
+ {
+  "company": "IBM",
+  "system": "PC compatible",
+  "system_type": "Computer",
+  "override": {
+   "company": "IBM",
+   "system": "PC and Compatibles"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "SBI Subchannels": {
+     "suffix": "SBI Subchannels"
+    }
+   }
+  }
+ },
+ {
+  "company": "IBM",
+  "system": "PC Compatible",
+  "system_type": "Computer",
+  "override": {
+   "company": "IBM",
+   "system": "PC and Compatibles"
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "DOS",
+  "system_type": "Computer",
+  "override": {
+   "company": "IBM",
+   "system": "PC and Compatibles",
+   "suffix": "DOS"
+  }
+ },
+ {
+  "company": "Various",
+  "system": "itch.io",
+  "system_type": "Computer",
+  "override": {
+   "company": "IBM",
+   "system": "PC and Compatibles"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Digital/itch.io"
+   }
+  }
+ },
+ {
+  "company": "Web",
+  "system": "Humble Play",
+  "system_type": "Computer",
+  "override": {
+   "company": "IBM",
+   "system": "PC and Compatibles"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Digital/Web/Humble Play"
+   }
+  }
+ },
+ {
+  "company": "Incredible Technologies",
+  "system": "Eagle",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Interton",
+  "system": "VC 4000",
+  "system_type": "Console"
+ },
+ {
+  "company": "iQue",
+  "system": "iQue",
+  "system_type": "Console"
+ },
+ {
+  "company": "Konami",
+  "system": "e-Amusement",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Konami",
+  "system": "FireBeat",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Konami",
+  "system": "M2",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Konami",
+  "system": "Picno",
+  "system_type": "Console"
+ },
+ {
+  "company": "Konami",
+  "system": "Python 2",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Konami",
+  "system": "System GV",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "LeapFrog",
+  "system": "Explorer",
+  "system_type": "Console"
+ },
+ {
+  "company": "LeapFrog",
+  "system": "LeapPad",
+  "system_type": "Console"
+ },
+ {
+  "company": "LeapFrog",
+  "system": "Leapster Learning Game System",
+  "system_type": "Console"
+ },
+ {
+  "company": "LeapFrog",
+  "system": "Leapster",
+  "system_type": "Console",
+  "override": {
+   "company": "LeapFrog",
+   "system": "Leapster Learning Game System"
+  }
+ },
+ {
+  "company": "LeapFrog",
+  "system": "My First LeapPad",
+  "system_type": "Console"
+ },
+ {
+  "company": "Luxor",
+  "system": "ABC 800",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Magnavox",
+  "system": "Odyssey 2",
+  "system_type": "Console"
+ },
+ {
+  "company": "Magnavox",
+  "system": "Odyssey2",
+  "system_type": "Console",
+  "override": {
+   "company": "Magnavox",
+   "system": "Odyssey 2"
+  }
+ },
+ {
+  "company": "Mattel",
+  "system": "Fisher-Price iXL",
+  "system_type": "Console"
+ },
+ {
+  "company": "Handheld-Mattel",
+  "system": "Fisher-Price iXL",
+  "system_type": "Console",
+  "override": {
+   "company": "Mattel",
+   "system": "Fisher-Price iXL"
+  }
+ },
+ {
+  "company": "Mattel",
+  "system": "HyperScan",
+  "system_type": "Console"
+ },
+ {
+  "company": "Mattel",
+  "system": "Intellivision",
+  "system_type": "Console"
+ },
+ {
+  "company": "Memorex",
+  "system": "Visual Information System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Merit Industries",
+  "system": "Megatouch ION",
+  "system_type": "Arcade"
+ },
+ {
+  "company": null,
+  "system": "Merit Megatouch",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Merit Industries",
+   "system": "Megatouch ION"
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "MSX",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Microsoft",
+  "system": "MSX - CAS",
+  "system_type": "Computer",
+  "override": {
+   "company": "Microsoft",
+   "system": "MSX",
+   "suffix": "CAS"
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "MSX - DSK",
+  "system_type": "Computer",
+  "override": {
+   "company": "Microsoft",
+   "system": "MSX",
+   "suffix": "DSK"
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "MSX - ROM",
+  "system_type": "Computer",
+  "override": {
+   "company": "Microsoft",
+   "system": "MSX",
+   "suffix": "ROM"
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "MSX - TAP",
+  "system_type": "Computer",
+  "override": {
+   "company": "Microsoft",
+   "system": "MSX",
+   "suffix": "TAP"
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "MSX Turbo-R",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Microsoft",
+  "system": "MSX2",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Microsoft",
+  "system": "Pocket PC",
+  "system_type": "Mobile",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Pocket PC",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Microsoft",
+   "system": "Pocket PC"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Handheld-Microsoft",
+  "system": "Pocket PC",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Microsoft",
+   "system": "Pocket PC"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Mobile",
+  "system": "Pocket PC",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Microsoft",
+   "system": "Pocket PC"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Pocket PC",
+  "system": "Pocket PC",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Microsoft",
+   "system": "Pocket PC"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "Xbox",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "XBOX",
+  "system_type": "Console",
+  "override": {
+   "company": "Microsoft",
+   "system": "Xbox"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "Xbox 360",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Title Updates": {
+     "suffix": "Title Updates"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "XBOX 360",
+  "system_type": "Console",
+  "override": {
+   "company": "Microsoft",
+   "system": "Xbox 360"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Title Updates": {
+     "suffix": "Title Updates"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "Xbox One",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Microsoft",
+  "system": "Xbox Series X",
+  "system_type": "Console"
+ },
+ {
+  "company": "Milton-Bradley",
+  "system": "Omni",
+  "system_type": "Console"
+ },
+ {
+  "company": "Namco",
+  "system": "Purikura",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Namco",
+  "system": "System 246",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Namco",
+  "system": "System N2",
+  "system_type": "Arcade"
+ },
+ {
+  "company": null,
+  "system": "Namco",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Namco",
+   "system": "System N2"
+  }
+ },
+ {
+  "company": "Namco",
+  "system": "Namco",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Namco",
+   "system": "System N2"
+  }
+ },
+ {
+  "company": "Namco-Sega-Nintendo",
+  "system": "Triforce",
+  "system_type": "Arcade",
+  "extra_configs": {
+   "if_suffix": {
+    "GDI Files": {
+     "suffix": "GDI Files"
+    }
+   }
+  }
+ },
+ {
+  "company": "Navisoft",
+  "system": "Naviken",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Navisoft",
+  "system": "Naviken 2.1",
+  "system_type": "Computer"
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine - TurboGrafx 16",
+  "system_type": "Console"
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine",
+  "system_type": "Console",
+  "override": {
+   "company": "NEC",
+   "system": "PC Engine - TurboGrafx 16"
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine - TurboGrafx-16",
+  "system_type": "Console",
+  "override": {
+   "company": "NEC",
+   "system": "PC Engine - TurboGrafx 16"
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine CD & TurboGrafx CD",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine CD",
+  "system_type": "Console",
+  "override": {
+   "company": "NEC",
+   "system": "PC Engine CD & TurboGrafx CD"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine CD + TurboGrafx CD",
+  "system_type": "Console",
+  "override": {
+   "company": "NEC",
+   "system": "PC Engine CD & TurboGrafx CD"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine CD - TurboGrafx-CD",
+  "system_type": "Console",
+  "override": {
+   "company": "NEC",
+   "system": "PC Engine CD & TurboGrafx CD"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC Engine SuperGrafx",
+  "system_type": "Console"
+ },
+ {
+  "company": "NEC",
+  "system": "PC-6001",
+  "system_type": "Computer"
+ },
+ {
+  "company": "NEC",
+  "system": "PC-8001",
+  "system_type": "Computer"
+ },
+ {
+  "company": "NEC",
+  "system": "PC-88 series",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-88",
+  "system_type": "Computer",
+  "override": {
+   "company": "NEC",
+   "system": "PC-88 series"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-8801",
+  "system_type": "Computer",
+  "override": {
+   "company": "NEC",
+   "system": "PC-88 series"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-8801 - D88",
+  "system_type": "Computer",
+  "override": {
+   "company": "NEC",
+   "system": "PC-88 series",
+   "suffix": "D88"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-8801 - T88",
+  "system_type": "Computer",
+  "override": {
+   "company": "NEC",
+   "system": "PC-88 series",
+   "suffix": "T88"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-98 series",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-98",
+  "system_type": "Computer",
+  "override": {
+   "company": "NEC",
+   "system": "PC-98 series"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-9801",
+  "system_type": "Computer",
+  "override": {
+   "company": "NEC",
+   "system": "PC-98 series"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "NEC",
+  "system": "PC-FX & PC-FXGA",
+  "system_type": "Console"
+ },
+ {
+  "company": "NEC",
+  "system": "PC-FX",
+  "system_type": "Console",
+  "override": {
+   "company": "NEC",
+   "system": "PC-FX & PC-FXGA"
+  }
+ },
+ {
+  "company": "Nichibutsu",
+  "system": "My Vision",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "amiibo",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "e-Reader",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Family BASIC",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Family Computer Disk System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Famicom Disk System",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Family Computer Disk System"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Family Computer Network System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Game & Watch",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Game Boy",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Game Boy Advance",
+  "system_type": "Handheld",
+  "extra_configs": {
+   "if_suffix": {
+    "Video": {
+     "modifier": "Video"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Game Boy Color",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Nintendo",
+  "system": "GameCube",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    },
+    "Private": {
+     "suffix": "Private"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "GameCube - NKit ISO",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "GameCube",
+   "suffix": "NKit ISO"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    },
+    "Private": {
+     "suffix": "Private"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "GameCube - NKit RVZ [zstd-19-128k]",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "GameCube",
+   "suffix": "NKit RVZ"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    },
+    "Private": {
+     "suffix": "Private"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "GameCube - RVZ",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "GameCube",
+   "suffix": "RVZ"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    },
+    "Private": {
+     "suffix": "Private"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo GameCube",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "GameCube"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    },
+    "Private": {
+     "suffix": "Private"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Kiosk Video Compact Flash",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Misc",
+  "system_type": "Source Code",
+  "override": {
+   "modifier": "Source Code"
+  },
+  "extra_configs": {
+   "if_suffix": {
+    "Manual": {
+     "modifier": "Manuals"
+    },
+    "Wallpaper": {
+     "modifier": "Manuals"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Music",
+  "system_type": "Audio"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo Music",
+  "system_type": "Audio",
+  "override": {
+   "company": "Nintendo",
+   "system": "Music"
+  }
+ },
+ {
+  "company": "No-Intro",
+  "system": "Nintendo - Nintendo Music",
+  "system_type": "Audio",
+  "override": {
+   "company": "Nintendo",
+   "system": "Music"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "New Nintendo 3DS",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo 3DS",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo 64",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Mario no Photopi SmartMedia",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Nintendo 64",
+   "suffix": "Mario no Photopi SmartMedia"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo 64DD",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo DS",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo DSi",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo Entertainment System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Famicom",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Nintendo Entertainment System"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Famicom - NES",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Nintendo Entertainment System"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Famicom - NES (UNF)",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Nintendo Entertainment System",
+   "suffix": "UNF"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "NintendoSDK Firmware for NX",
+  "system_type": "Source Code",
+  "override": {
+   "modifier": "Source Code"
+  }
+ },
+ {
+  "company": null,
+  "system": "NintendoSDK Firmware for NX",
+  "system_type": "Source Code",
+  "override": {
+   "modifier": "Source Code",
+   "company": "Nintendo",
+   "system": "NintendoSDK Firmware for NX"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Play-Yan",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Pokemon Mini",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Satellaview",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "SDKs",
+  "system_type": "Source Code",
+  "override": {
+   "modifier": "Source Code"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Sufami Turbo",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Super Nintendo Entertainment System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Super Famicom",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Super Nintendo Entertainment System"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Super Famicom - SNES",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Super Nintendo Entertainment System"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Super Famicom - SNES - MSU-1",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Super Nintendo Entertainment System",
+   "suffix": "MSU-1"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Switch",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Nintendo Switch",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Switch"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Virtual Boy",
+  "system_type": "Console"
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wallpapers",
+  "system_type": "Manuals",
+  "override": {
+   "modifier": "Manuals"
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii - ISO",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Wii",
+   "suffix": "ISO"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii - NKit RVZ [zstd-19-128k]",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Wii",
+   "suffix": "NKit RVZ"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii - NKit WBFS [lossless]",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Wii",
+   "suffix": "NKit WBFS [lossless]"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii - RVZ",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Wii",
+   "suffix": "RVZ"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii - WBFS",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Wii",
+   "suffix": "WBFS"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii U",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Disc Keys": {
+     "suffix": "Disc Keys"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Super Mario Maker Courses",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Wii U",
+   "suffix": "Super Mario Maker Courses"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Disc Keys": {
+     "suffix": "Disc Keys"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nintendo",
+  "system": "Wii U - WUX",
+  "system_type": "Console",
+  "override": {
+   "company": "Nintendo",
+   "system": "Wii U",
+   "suffix": "WUX"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Disc Keys": {
+     "suffix": "Disc Keys"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Nokia",
+  "system": "N-Gage",
+  "system_type": "Handheld",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms"
+   }
+  }
+ },
+ {
+  "company": "Nokia",
+  "system": "Symbian",
+  "system_type": "Mobile",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Symbian",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Nokia",
+   "system": "Symbian"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Handheld",
+  "system": "Symbian",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Nokia",
+   "system": "Symbian"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Mobile",
+  "system": "Symbian",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Nokia",
+   "system": "Symbian"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Non-Game",
+  "system": "Audio CD",
+  "system_type": "Audio"
+ },
+ {
+  "company": "Non-Game",
+  "system": "Miscellaneous - Instructional",
+  "system_type": "Video",
+  "extra_configs": {
+   "if_suffix": {
+    "Audio CD": {
+     "modifier": "Audio"
+    }
+   }
+  }
+ },
+ {
+  "company": "Non-Game",
+  "system": "Miscellaneous - Stand-Up Comedy",
+  "system_type": "Video",
+  "extra_configs": {
+   "if_suffix": {
+    "Audio CD": {
+     "modifier": "Audio"
+    }
+   }
+  }
+ },
+ {
+  "company": "Ouya",
+  "system": "Ouya",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Palm",
+  "system": "Palm OS",
+  "system_type": "Mobile",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Palm",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Palm",
+   "system": "Palm OS"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Palm OS",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Palm",
+   "system": "Palm OS"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Handheld",
+  "system": "Palm OS",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Palm",
+   "system": "Palm OS"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Mobile",
+  "system": "Palm OS",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Palm",
+   "system": "Palm OS"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Roms",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Panasonic",
+  "system": "3DO Interactive Multiplayer",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "3DO Interactive Multiplayer",
+  "system_type": "Console",
+  "override": {
+   "company": "Panasonic",
+   "system": "3DO Interactive Multiplayer"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Panasonic",
+  "system": "M2",
+  "system_type": "Console"
+ },
+ {
+  "company": "Panic",
+  "system": "Playdate",
+  "system_type": "Console"
+ },
+ {
+  "company": "Philips",
+  "system": "CD-i",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Philips",
+  "system": "Videopac+",
+  "system_type": "Console"
+ },
+ {
+  "company": "Playmaji",
+  "system": "Polymega",
+  "system_type": "Console"
+ },
+ {
+  "company": "Psion",
+  "system": "Psion",
+  "system_type": "PDA"
+ },
+ {
+  "company": null,
+  "system": "Psion",
+  "system_type": "PDA",
+  "override": {
+   "company": "Psion",
+   "system": "Psion"
+  }
+ },
+ {
+  "company": "Handheld",
+  "system": "Psion",
+  "system_type": "PDA",
+  "override": {
+   "company": "Psion",
+   "system": "Psion"
+  }
+ },
+ {
+  "company": "Psion",
+  "system": "Psion Series",
+  "system_type": "PDA"
+ },
+ {
+  "company": "RCA",
+  "system": "Enhanced CD",
+  "system_type": "Video"
+ },
+ {
+  "company": null,
+  "system": "Enhanced CD",
+  "system_type": "Video",
+  "override": {
+   "company": "RCA",
+   "system": "Enhanced CD"
+  }
+ },
+ {
+  "company": "RCA",
+  "system": "Studio II",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sanyo",
+  "system": "MBC-550",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Sega",
+  "system": "32X",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "Alls",
+  "system_type": "Arcade"
+ },
+ {
+  "company": null,
+  "system": "Sega ALLS",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Alls",
+   "collection": "DataCollective"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "ALLS",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Alls"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Sega ALLS",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Alls",
+   "collection": "DataCollective"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Beena",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "Chihiro",
+  "system_type": "Arcade",
+  "extra_configs": {
+   "if_suffix": {
+    "GDI Files": {
+     "suffix": "GDI Files"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Dreamcast",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Private": {
+     "suffix": "Private"
+    },
+    "GDI Files": {
+     "suffix": "GDI Files"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Dreamcast - BIN-CUE",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Dreamcast",
+   "suffix": "BIN-CUE"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Private": {
+     "suffix": "Private"
+    },
+    "GDI Files": {
+     "suffix": "GDI Files"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Dreamcast - GDI",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Dreamcast",
+   "suffix": "GDI"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Private": {
+     "suffix": "Private"
+    },
+    "GDI Files": {
+     "suffix": "GDI Files"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Dreamcast - NRG",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Dreamcast",
+   "suffix": "NRG"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Private": {
+     "suffix": "Private"
+    },
+    "GDI Files": {
+     "suffix": "GDI Files"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Elefun",
+  "system_type": "Arcade"
+ },
+ {
+  "company": null,
+  "system": "Sega Elefun",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Elefun"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Sega Elefun",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Elefun"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Game Gear",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "Lindbergh",
+  "system_type": "Arcade",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Linux Loader Collection",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Lindbergh",
+   "collection": "LinuxLoader"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "LinuxLoader",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Lindbergh",
+   "collection": "LinuxLoader"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Sega Lindbergh",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Lindbergh",
+   "collection": "DataCollective"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Sega Lindbergh",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Lindbergh",
+   "collection": "DataCollective"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Master System - Mark III",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "Master System",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Master System - Mark III"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Mega CD & Sega CD",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Mega CD",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Mega CD & Sega CD"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Mega CD Hacks",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Mega CD & Sega CD",
+   "suffix": "Hacks"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Sega CD",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Mega CD & Sega CD"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Sega Mega CD + Sega CD",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Mega CD & Sega CD"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Mega Drive - Genesis",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "Mega Drive",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Mega Drive - Genesis"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Naomi",
+  "system_type": "Arcade",
+  "extra_configs": {
+   "if_suffix": {
+    "GDI Files": {
+     "suffix": "GDI Files"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Naomi 2",
+  "system_type": "Arcade",
+  "extra_configs": {
+   "if_suffix": {
+    "GDI Files": {
+     "suffix": "GDI Files"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Naomi Satellite Terminal PC",
+  "system_type": "Arcade"
+ },
+ {
+  "company": null,
+  "system": "Sega NAOMI Satellite Terminal PC",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Naomi Satellite Terminal PC"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Nu",
+  "system_type": "Arcade",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Sega Nu",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Nu",
+   "collection": "DataCollective"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Sega Nu",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "Nu",
+   "collection": "DataCollective"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Nu 1.1",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Sega",
+  "system": "Nu 2",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Sega",
+  "system": "Nu SX",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Sega",
+  "system": "PICO",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "Prologue 21",
+  "system_type": "Video"
+ },
+ {
+  "company": "Sega",
+  "system": "Prologue 21 Multimedia Karaoke System",
+  "system_type": "Video"
+ },
+ {
+  "company": "Sega",
+  "system": "RingEdge",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Sega",
+  "system": "RingEdge 2",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Sega",
+  "system": "RingWide",
+  "system_type": "Arcade",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies"
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "Sega RingEdge-Wide",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "RingWide"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "RingEdge-Wide",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "RingWide"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Sega RingEdge-Wide",
+  "system_type": "Arcade",
+  "override": {
+   "company": "Sega",
+   "system": "RingWide"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies"
+   }
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "Saturn",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "Sega Saturn",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "Saturn"
+  }
+ },
+ {
+  "company": "Sega",
+  "system": "SG-1000 - SC-3000",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sega",
+  "system": "SG-1000",
+  "system_type": "Console",
+  "override": {
+   "company": "Sega",
+   "system": "SG-1000 - SC-3000"
+  }
+ },
+ {
+  "company": "Seta",
+  "system": "Aleck64",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "SGI",
+  "system": "Indigo series",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Sharp",
+  "system": "MZ-2200",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Sharp",
+  "system": "MZ-700",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Sharp",
+  "system": "X1",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Sharp",
+  "system": "X68000",
+  "system_type": "Computer",
+  "extra_configs": {
+   "empty_suffix": {
+    "nointro": "Floppies",
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sharp",
+  "system": "Zaurus",
+  "system_type": "Mobile"
+ },
+ {
+  "company": "Handheld-Sharp",
+  "system": "Zaurus",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Sharp",
+   "system": "Zaurus"
+  }
+ },
+ {
+  "company": "Sinclair",
+  "system": "ZX Spectrum",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Sinclair",
+  "system": "ZX Spectrum +3",
+  "system_type": "Computer",
+  "override": {
+   "company": "Sinclair",
+   "system": "ZX Spectrum"
+  }
+ },
+ {
+  "company": "SNK",
+  "system": "Neo Geo CD",
+  "system_type": "Console"
+ },
+ {
+  "company": "SNK",
+  "system": "Neo Geo Pocket",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "SNK",
+  "system": "NeoGeo Pocket",
+  "system_type": "Handheld",
+  "override": {
+   "company": "SNK",
+   "system": "Neo Geo Pocket"
+  }
+ },
+ {
+  "company": "SNK",
+  "system": "Neo Geo Pocket Color",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "SNK",
+  "system": "NeoGeo Pocket Color",
+  "system_type": "Handheld",
+  "override": {
+   "company": "SNK",
+   "system": "Neo Geo Pocket Color"
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "Electronic Book",
+  "system_type": "Book"
+ },
+ {
+  "company": null,
+  "system": "Sony Electronic Book",
+  "system_type": "Book",
+  "override": {
+   "company": "Sony",
+   "system": "Electronic Book"
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "SBI Subchannels": {
+     "suffix": "SBI Subchannels"
+    },
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    }
+   }
+  }
+ },
+ {
+  "company": null,
+  "system": "PlayStation GameShark Updates",
+  "system_type": "Console",
+  "override": {
+   "company": "Sony",
+   "system": "PlayStation",
+   "suffix": "GameShark Updates"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "SBI Subchannels": {
+     "suffix": "SBI Subchannels"
+    },
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    }
+   }
+  }
+ },
+ {
+  "company": "Datel",
+  "system": "PlayStation Cheat Device Updates",
+  "system_type": "Console",
+  "override": {
+   "company": "Sony",
+   "system": "PlayStation"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Datel - PlayStation Cheat Device Updates"
+   },
+   "if_suffix": {
+    "SBI Subchannels": {
+     "suffix": "SBI Subchannels"
+    },
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation 2",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "BIOS Images (DoM Version)": {
+     "suffix": "DoM Version",
+     "modifier": "BIOS Images"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation 3",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "Disc Keys": {
+     "suffix": "Disc Keys"
+    },
+    "Disc Keys TXT": {
+     "suffix": "Disc Keys TXT"
+    },
+    "Development Kit Hard Drives": {
+     "modifier": "Source Code"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation 4",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation 5",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation Mobile",
+  "system_type": "Mobile"
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation Portable",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "UMD Music": {
+     "modifier": "Audio"
+    },
+    "UMD Video": {
+     "modifier": "Video"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation Portable (CSO)",
+  "system_type": "Console",
+  "override": {
+   "company": "Sony",
+   "system": "PlayStation Portable",
+   "suffix": "CSO"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "UMD Music": {
+     "modifier": "Audio"
+    },
+    "UMD Video": {
+     "modifier": "Video"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation Portable (EBOOT)",
+  "system_type": "Console",
+  "override": {
+   "company": "Sony",
+   "system": "PlayStation Portable",
+   "suffix": "EBOOT"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "UMD Music": {
+     "modifier": "Audio"
+    },
+    "UMD Video": {
+     "modifier": "Video"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation Portable (ISO)",
+  "system_type": "Console",
+  "override": {
+   "company": "Sony",
+   "system": "PlayStation Portable",
+   "suffix": "ISO"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "UMD Music": {
+     "modifier": "Audio"
+    },
+    "UMD Video": {
+     "modifier": "Video"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation Portable (TBD)",
+  "system_type": "Console",
+  "override": {
+   "company": "Sony",
+   "system": "PlayStation Portable",
+   "suffix": "TBD"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   },
+   "if_suffix": {
+    "UMD Music": {
+     "modifier": "Audio"
+    },
+    "UMD Video": {
+     "modifier": "Video"
+    }
+   }
+  }
+ },
+ {
+  "company": "Sony",
+  "system": "PlayStation Vita",
+  "system_type": "Console"
+ },
+ {
+  "company": "Sun",
+  "system": "J2ME",
+  "system_type": "Mobile"
+ },
+ {
+  "company": "Mobile",
+  "system": "J2ME",
+  "system_type": "Mobile",
+  "override": {
+   "company": "Sun",
+   "system": "J2ME"
+  }
+ },
+ {
+  "company": "Sun Microsystems",
+  "system": "Ultra",
+  "system_type": "Computer"
+ },
+ {
+  "company": "TAB-Austria",
+  "system": "Quizard",
+  "system_type": "Arcade"
+ },
+ {
+  "company": "Tangerine Computer Systems",
+  "system": "Oric",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Tao",
+  "system": "iKTV",
+  "system_type": "Video"
+ },
+ {
+  "company": "TeleNova",
+  "system": "Compis",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Texas Instruments",
+  "system": "TI series",
+  "system_type": "Calculator"
+ },
+ {
+  "company": "Handheld-Texas Instruments",
+  "system": "TI series",
+  "system_type": "Calculator",
+  "override": {
+   "company": "Texas Instruments",
+   "system": "TI series"
+  }
+ },
+ {
+  "company": "Texas Instruments",
+  "system": "TI-99-4A",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Tiger",
+  "system": "Game.com",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Tiger",
+  "system": "Gizmondo",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Timetop",
+  "system": "GameKing",
+  "system_type": "Handheld"
+ },
+ {
+  "company": null,
+  "system": "Timetop Gameking",
+  "system_type": "Handheld",
+  "override": {
+   "company": "Timetop",
+   "system": "GameKing"
+  }
+ },
+ {
+  "company": "Timetop",
+  "system": "Gameking 3",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "Tomy",
+  "system": "Kiss-Site",
+  "system_type": "Video"
+ },
+ {
+  "company": "Toshiba",
+  "system": "Pasopia",
+  "system_type": "Computer"
+ },
+ {
+  "company": "Toshiba",
+  "system": "Visicom",
+  "system_type": "Console"
+ },
+ {
+  "company": "VM Labs",
+  "system": "Nuon",
+  "system_type": "Console",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "Non-Redump",
+  "system": "VM Labs - NUON",
+  "system_type": "Console",
+  "override": {
+   "company": "VM Labs",
+   "system": "Nuon",
+   "suffix": "ExtraDiscs"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "VM Labs",
+  "system": "NUON",
+  "system_type": "Console",
+  "override": {
+   "company": "VM Labs",
+   "system": "Nuon"
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
+ },
+ {
+  "company": "VTech",
+  "system": "CreatiVision",
+  "system_type": "Console"
+ },
+ {
+  "company": "VTech",
+  "system": "Learning Laptop",
+  "system_type": "Console"
+ },
+ {
+  "company": "VTech",
+  "system": "Mobigo",
+  "system_type": "Handheld"
+ },
+ {
+  "company": "VTech",
+  "system": "V.Flash & V.Smile Pro",
+  "system_type": "Console"
+ },
+ {
+  "company": "VTech",
+  "system": "V.Smile",
+  "system_type": "Console"
+ },
+ {
+  "company": "Watara",
+  "system": "Supervision",
+  "system_type": "Console"
+ },
+ {
+  "company": "Welback",
+  "system": "Mega Duck",
+  "system_type": "Console"
+ },
+ {
+  "company": "Wellback",
+  "system": "Mega Duck",
+  "system_type": "Console",
+  "override": {
+   "company": "Welback",
+   "system": "Mega Duck"
+  }
+ },
+ {
+  "company": "Yamaha",
+  "system": "Copera",
+  "system_type": "Console"
+ },
+ {
+  "company": "ZAPiT Games",
+  "system": "Game Wave Family Entertainment System",
+  "system_type": "Console"
+ },
+ {
+  "company": "Zeebo",
+  "system": "Zeebo",
+  "system_type": "Console"
+ },
+ {
+  "company": null,
+  "system": "Audio CD",
+  "system_type": "Audio"
+ },
+ {
+  "company": "Audio CD",
+  "system": "Spillover Tracks",
+  "system_type": "Audio",
+  "override": {
+   "system": "Audio CD",
+   "suffix": "Spillover Tracks",
+   "company": ""
+  }
+ },
+ {
+  "company": null,
+  "system": "BD-Video",
+  "system_type": "Video"
+ },
+ {
+  "company": null,
+  "system": "DVD-Video",
+  "system_type": "Video"
+ },
+ {
+  "company": null,
+  "system": "Fruit",
+  "system_type": "Arcade"
+ },
+ {
+  "company": null,
+  "system": "EggmanFruitMachines",
+  "system_type": "Arcade",
+  "override": {
+   "system": "Fruit",
+   "collection": "EggmanPrivate"
+  }
+ },
+ {
+  "company": null,
+  "system": "Future Pinball",
+  "system_type": "Pinball"
+ },
+ {
+  "company": null,
+  "system": "HD DVD-Video",
+  "system_type": "Video"
+ },
+ {
+  "company": null,
+  "system": "MP3 Audio Disc",
+  "system_type": "Audio"
+ },
+ {
+  "company": null,
+  "system": "MP3 CD",
+  "system_type": "Audio"
+ },
+ {
+  "company": null,
+  "system": "Obscure Gamers",
+  "system_type": "Source Code"
+ },
+ {
+  "company": null,
+  "system": "Photo CD",
+  "system_type": "Video"
+ },
+ {
+  "company": null,
+  "system": "Project EGG",
+  "system_type": "Computer"
+ },
+ {
+  "company": null,
+  "system": "Super Audio CD",
+  "system_type": "Audio"
+ },
+ {
+  "company": null,
+  "system": "TeknoParrot",
+  "system_type": "Arcade"
+ },
+ {
+  "company": null,
+  "system": "TeknoParrot Collection",
+  "system_type": "Arcade",
+  "override": {
+   "system": "TeknoParrot"
+  }
+ },
+ {
+  "company": null,
+  "system": "TeknoParrot Supplementary",
+  "system_type": "Arcade",
+  "override": {
+   "system": "TeknoParrot"
+  }
+ },
+ {
+  "company": null,
+  "system": "Uzebox",
+  "system_type": "Console"
+ },
+ {
+  "company": null,
+  "system": "Various",
+  "system_type": "Source Code"
+ },
+ {
+  "company": null,
+  "system": "Video CD",
+  "system_type": "Video"
+ },
+ {
+  "company": null,
+  "system": "Video Game Digital OSTs",
+  "system_type": "Audio"
+ },
+ {
+  "company": null,
+  "system": "Video Game Documents",
+  "system_type": "Manuals"
+ },
+ {
+  "company": null,
+  "system": "Video Game Magazine Scans",
+  "system_type": "Manuals"
+ },
+ {
+  "company": null,
+  "system": "Video Game Manual Scans",
+  "system_type": "Manuals"
+ },
+ {
+  "company": null,
+  "system": "Video Game OSTs",
+  "system_type": "Audio"
+ },
+ {
+  "company": null,
+  "system": "Video Game Scans",
+  "system_type": "Manuals"
+ },
+ {
+  "company": null,
+  "system": "Visual Pinball",
+  "system_type": "Pinball"
+ },
+ {
+  "company": null,
+  "system": "VPinMAME",
+  "system_type": "Pinball"
+ },
+ {
+  "company": null,
+  "system": "WASM-4",
+  "system_type": "Web"
+ }
+]
