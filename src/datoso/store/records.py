@@ -112,12 +112,14 @@ class Naming(Group):
 
     company: str | None = None
     system: str | None = None
+    collection: str | None = None
     suffixes: list[str] = field(default_factory=list)
     modifier: str | None = None
     system_type: str | None = None
     prefix: str | None = None  # 'AUTO' stays AUTO here
+    tags: list[str] = field(default_factory=list)  # words for the sheet's if_suffix rows (O4b.2.1)
 
-    checks: ClassVar[dict[str, Any]] = {'suffixes': as_list}
+    checks: ClassVar[dict[str, Any]] = {'suffixes': as_list, 'tags': as_list}
 
 
 @dataclass
@@ -128,6 +130,7 @@ class Calculated(Group):
     file: str | None = None
     company: str | None = None
     system: str | None = None
+    collection: str | None = None
     system_type: str | None = None
     prefix: str | None = None
 

@@ -35,7 +35,8 @@ SEED_OVERRIDABLE = ('PROCESS', 'DOWNLOAD')  # sections whose keys a seed section
 FREE_SECTIONS = ('PREFIXES', 'UPDATE_URLS')  # any key is valid there
 NEW_KEYS: dict[str, dict[str, str]] = {  # 2.0 keys not in the package datoso.ini yet, with their defaults
     'PROCESS': {'RenameMode': 'confirm', 'RenameMinMatch': '90', 'OlderPolicy': 'skip', 'VanishedAfter': '3',
-                'VanishedAfterDays': '7', 'HookAfterFetch': '', 'HookAfterProcess': ''},
+                'VanishedAfterDays': '7', 'ReleaseMode': 'dated',
+                'ReleaseFolder': 'release', 'HookAfterFetch': '', 'HookAfterProcess': ''},
     'DOWNLOAD': {'KeepBackups': '0'},
 }
 
