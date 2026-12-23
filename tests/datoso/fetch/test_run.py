@@ -241,3 +241,22 @@ def test_runs_of_other_seeds_are_kept(tmp_path):
     one.update_run('a', 'processed', {'n': 3})
     assert Store(tmp_path).load().manifest['runs'] == {'a': {'fetched': {'n': 1}, 'processed': {'n': 3}},
                                                        'b': {'fetched': {'n': 2}}}
+
+
+def test_a_folder_that_failed_in_part_can_use_its_new_files(run, tmp_path):
+    write(tmp_path / 'x' / 'dats', many__a='old', many__b='old')
+
+    def fetch(ctx):
+        (ctx.folder('many') / 'a').write_text('new')
+        ctx.failed('many', 'b: 404', keep_new=True)
+        ctx.failed('many', 'c: 404', keep_new=True)
+    result = run(fetch)
+    assert (result.result, tree(tmp_path / 'x' / 'dats')) == ('partial', {'many/a': 'new'})
+    assert run.fetched['coverage']['failed'] == {'many': 'b: 404; c: 404'}
+
+    def worse(ctx):
+        fetch(ctx)
+        ctx.failed('many', 'broken')
+    write(tmp_path / 'x' / 'dats', many__a='old')
+    run(worse)
+    assert tree(tmp_path / 'x' / 'dats') == {'many/a': 'old'}

@@ -43,10 +43,11 @@ class Coverage:
     folders: dict[str, list[str] | None] | None = None
     failed: dict[str, str] = field(default_factory=dict)
     same: set[str] = field(default_factory=set)  # nothing new in them
+    partial: set[str] = field(default_factory=set)  # failed, but its new files are used without the old ones
 
     def keeps_old(self, path: str) -> bool:
         """Whether the old file or folder ``path`` stays (it failed, did not change, or was not covered)."""
-        if any(_within(path, folder) for folder in (*self.failed, *self.same)):
+        if any(_within(path, folder) for folder in (*(set(self.failed) - self.partial), *self.same)):
             return True
         return self.folders is not None and not any(_within(path, folder) for folder in self.folders)
 
@@ -93,7 +94,7 @@ class Staging:
 
     def commit(self, coverage: Coverage) -> None:
         """Add the old files that stay, then swap."""
-        for folder in coverage.failed:
+        for folder in set(coverage.failed) - coverage.partial:
             if (self.current / folder).is_dir() and (self.new / folder).is_dir():
                 shutil.rmtree(self.new / folder)
         if self.current.is_dir():

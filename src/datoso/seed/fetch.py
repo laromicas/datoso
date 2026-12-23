@@ -59,8 +59,12 @@ class FetchContext(Protocol):
         With no call everything is covered; with one, the old files of the other folders are kept.
         """
 
-    def failed(self, folder: str, error: BaseException | str) -> None:
-        """Say that ``folder`` is not complete: the old folder stays as it was (the new files, if there is none)."""
+    def failed(self, folder: str, error: BaseException | str, *, keep_new: bool = False) -> None:
+        """Say that ``folder`` is not complete: the old folder stays as it was (the new files, if there is none).
+
+        ``keep_new``: use the files that did come, for a folder with many separate downloads. No DAT of it counts as
+        missing.
+        """
 
     def progress(self, label: str, done: int, total: int | None = None) -> None:
         """Report a step of the seed's own (downloads report themselves)."""
