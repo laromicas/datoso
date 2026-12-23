@@ -19,7 +19,7 @@ import zipfile
 import zlib
 from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from datoso.errors import SeedFetchError
 
@@ -38,6 +38,29 @@ LOCAL_HEADER = 30  # bytes before the name in a zip member
 
 class BackupError(SeedFetchError):
     """A backup is not there, or not whole."""
+
+
+class NoBackupOfDayError(BackupError):
+    """There is no backup of that day; ``lower`` and ``upper`` are the nearest days that have one."""
+
+    def __init__(self, seed: str, day: date, lower: date | None, upper: date | None) -> None:
+        """Say which days can be used instead."""
+        self.day, self.lower, self.upper = day, lower, upper
+        near = [f'{text} {other}' for text, other in (('before:', lower), ('after:', upper)) if other]
+        super().__init__(f'{seed} has no backup of {day}; ' + (', '.join(near) if near else 'it has no backups'))
+
+
+def find_day(seed: str, days: Iterable[date], day: date, pick: Literal['lower', 'upper'] | None = None) -> date:
+    """Return ``day`` if it is in ``days``, else the nearest one before (``lower``) or after it (``upper``)."""
+    days = set(days)
+    if day in days:
+        return day
+    lower = max((other for other in days if other < day), default=None)
+    upper = min((other for other in days if other > day), default=None)
+    found = {'lower': lower, 'upper': upper}.get(pick)
+    if found is None:
+        raise NoBackupOfDayError(seed, day, lower, upper)
+    return found
 
 
 @dataclass

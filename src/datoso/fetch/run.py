@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 from datoso.errors import SeedFetchError, report
-from datoso.fetch.backup import Backups
+from datoso.fetch.backup import Backups, find_day
 from datoso.fetch.context import Context
 from datoso.fetch.download import Downloader, FetchProgress
 from datoso.fetch.kept import KeptFiles
@@ -37,6 +37,7 @@ class FetchResult:
     changed: bool = False  # dats/ is not the download of the last fetch
     coverage: Coverage = field(default_factory=Coverage)
     error: str | None = None
+    restored: date | None = None  # the day that was put back (``restore_backup``)
 
     @property
     def exit_code(self) -> int:
@@ -106,14 +107,20 @@ def run_fetch(definition: SeedDefinition, settings: Settings, store: Store, down
     return FetchResult(result, download, download != before.get('download'), context.coverage, error)
 
 
-def restore_backup(definition: SeedDefinition, store: Store, downloads: Path, day: date) -> FetchResult:
-    """Put the download of ``day`` back in ``dats/``, through the staging folder; raises if it is not whole."""
+def restore_backup(definition: SeedDefinition, store: Store, downloads: Path, day: date,
+                   pick: Literal['lower', 'upper'] | None = None) -> FetchResult:
+    """Put the download of ``day`` back in ``dats/``, through the staging folder; raises if it is not whole.
+
+    With no backup of that day, ``pick`` takes the nearest one before or after it; without ``pick``, nothing changes
+    and ``NoBackupOfDayError`` says which ones there are.
+    """
     staging = Staging(downloads / (definition.folder or definition.name))
     before = store.manifest['runs'].get(definition.name, {}).get('fetched', {})
+    folder = staging.current.parent / 'backup'
+    kept, daily = KeptFiles(folder, definition.name), Backups(folder, definition.name)
+    day = find_day(definition.name, [*kept.dates(), *daily.dates()], day, pick)
     try:
         staging.begin()
-        folder = staging.current.parent / 'backup'
-        kept, daily = KeptFiles(folder, definition.name), Backups(folder, definition.name)
         (kept if day in kept.dates() else daily).restore(day, staging.new)
         staging.commit(Coverage())
         staging.finish()
@@ -123,7 +130,7 @@ def restore_backup(definition: SeedDefinition, store: Store, downloads: Path, da
     download = fingerprint(file_hashes(staging.current))
     _save(store, definition.name, {'result': 'ok', 'restored': day.isoformat(), 'download': download,
                                    'coverage': Coverage().to_json()})
-    return FetchResult('ok', download, changed=download != before.get('download'))
+    return FetchResult('ok', download, changed=download != before.get('download'), restored=day)
 
 
 def _made(kept: KeptFiles | None, before: dict, definition: SeedDefinition) -> dict | None:

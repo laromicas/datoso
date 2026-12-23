@@ -7,7 +7,7 @@ from types import MappingProxyType
 import pytest
 
 from datoso.errors import SeedFetchError
-from datoso.fetch import KeptFiles, restore_backup, run_fetch
+from datoso.fetch import KeptFiles, NoBackupOfDayError, restore_backup, run_fetch
 from datoso.fetch.backup import LIST, BackupError
 from datoso.seed import SeedDefinition
 from datoso.settings import Settings
@@ -56,9 +56,9 @@ class Seed:
         return run_fetch(definition, Settings(MappingProxyType({'DOWNLOAD': {'Retries': '0'} | (settings or {})})),
                          self.store, self.root, **options)
 
-    def restore(self, day):
+    def restore(self, day, pick=None):
         definition = SeedDefinition('x', 'x', 'X', '1', fetch=None, sources=())
-        return restore_backup(definition, self.store, self.root, (START + timedelta(days=day)).date())
+        return restore_backup(definition, self.store, self.root, (START + timedelta(days=day)).date(), pick)
 
     def dats(self):
         dats = self.root / 'x' / 'dats'
@@ -233,6 +233,39 @@ def test_the_setting_wins_and_a_restore_finds_both_modes(seed):
     seed.fetch(1)
     assert seed.restore(0).result == seed.restore(1).result == 'ok'
     assert 'must be daily or files' in seed.fetch(2, settings={'BackupMode': 'none'}).error
+
+
+def test_a_day_with_no_backup_offers_the_nearest_ones(seed):
+    with pytest.raises(NoBackupOfDayError, match='it has no backups'):
+        seed.restore(0)
+    seed.fetch(4, settings={'BackupMode': 'daily'})  # the days of both modes count
+    seed.publish('mame', 'MAME 0.1b.zip', make_zip(**{'b.xml': 'b'}))
+    seed.fetch(11)
+    after = seed.dats()
+    with pytest.raises(NoBackupOfDayError, match='no backup of 2026-12-10; before: 2026-12-05, after: 2026-12-12') as error:
+        seed.restore(9)
+    assert (error.value.lower.day, error.value.upper.day) == (5, 12)
+    assert seed.dats() == after
+    assert seed.restore(9, 'lower').restored.day == 5
+    assert seed.dats() == FIRST
+    assert seed.restore(9, 'upper').restored.day == 12
+    assert seed.dats() == after
+    assert seed.restore(4, 'upper').restored.day == 5  # a day with a backup is always that one
+    with pytest.raises(NoBackupOfDayError, match='2026-12-21; before: 2026-12-12$'):
+        seed.restore(20, 'upper')
+
+
+def test_a_restore_that_fails_changes_nothing(seed):
+    seed.fetch()
+    path = seed.folder / 'mame/MAME 0.1.zip'
+    path.write_bytes(b'damaged')
+    with pytest.raises(BackupError, match='is damaged'):
+        seed.restore(0)
+    path.unlink()
+    with pytest.raises(BackupError, match='is missing'):
+        seed.restore(0)
+    assert seed.dats() == FIRST
+    assert not (seed.root / 'x/dats.new').exists()
 
 
 def test_a_list_that_cannot_be_used(seed):
