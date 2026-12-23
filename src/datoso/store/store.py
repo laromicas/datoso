@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,7 +17,7 @@ from datoso.store.locks import FileLock, Locks
 from datoso.store.records import Record, RecordError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
 SCHEMA = 2
 MANIFEST = 'datoso.json'
@@ -49,6 +50,15 @@ def write_atomic(path: Path, text: str) -> None:
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _free(path: Path) -> Path:
+    """Return a path that is not in use: ``path``, else with a number."""
+    number, free = 1, path
+    while free.exists():
+        number += 1
+        free = path.with_name(f'{path.name}.{number}')
+    return free
 
 
 def _dump(data: object) -> str:
@@ -177,6 +187,30 @@ class Store:
         records = self._records.get(seed, {})
         write_atomic(self.seed_path(seed), _dump({name: records[name].to_json() for name in sorted(records)}))
         self._read[seed] = self._signature(seed)
+
+    def create(self, records: Iterable[Record]) -> Path | None:
+        """Write a new store with these records; return the copy of the 1.x database that was in its place.
+
+        The manifest is written last: until then the 1.x database is there, and a stopped migration starts again.
+        """
+        old, new, folder = self.manifest_path, self.root / f'{RECORDS}.new', self.root / RECORDS
+        seeds: dict[str, dict] = {}
+        for record in sorted(records, key=lambda record: record.key):
+            seeds.setdefault(record.seed, {})[record.name] = record.to_json()
+        shutil.rmtree(new, ignore_errors=True)
+        for seed, data in seeds.items():
+            write_atomic(new / f'{seed}.json', _dump(data))
+        new.mkdir(parents=True, exist_ok=True)
+        if folder.exists():
+            folder.replace(_free(self.root / f'{RECORDS}.old'))
+        new.replace(folder)
+        backup = _free(self.root / f'{MANIFEST}.schema1.bak') if old.is_file() else None
+        if backup:
+            shutil.copy2(old, backup)
+        self.manifest = {'schema': SCHEMA, 'runs': {}}
+        self.write_manifest()
+        self.load()
+        return backup
 
     def write_manifest(self) -> None:
         """Write ``datoso.json``."""

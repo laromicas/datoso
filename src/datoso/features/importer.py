@@ -10,7 +10,7 @@ from datoso.domain.rules import matches
 from datoso.errors import SeedProcessError
 from datoso.pipeline.datroot import DatRoot
 from datoso.pipeline.planner import Planner
-from datoso.pipeline.sources import SUFFIXES, Found, folder_files, hash_files
+from datoso.pipeline.sources import SUFFIXES, Found, folder_files, hash_files, is_fix_dat
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -66,7 +66,8 @@ class Importer:
         folders: set[Path] = set()  # folder DATs of this import
         for path in sorted(self.work.dat_root.rglob('*')):
             text = str(path)
-            if not path.is_file() or path.suffix.lower() not in SUFFIXES or any(one in text for one in ignore) \
+            if not path.is_file() or path.suffix.lower() not in SUFFIXES or is_fix_dat(path) \
+                    or any(one in text for one in ignore) \
                     or (pattern and re.match(pattern, text)) or not folders.isdisjoint(path.parents):
                 continue
             if known := next((one for one in (path, *path.parents) if one in self.placed), None):

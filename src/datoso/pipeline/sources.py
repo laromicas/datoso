@@ -20,6 +20,11 @@ SUFFIXES = ('.dat', '.xml')
 Files = dict[str, 'Path']  # the files of a DAT: {'': path} for a file, {relative path: path} for a folder
 
 
+def is_fix_dat(path: Path) -> bool:
+    """Whether a file is a fix DAT (the roms that are missing), which datoso never processes."""
+    return path.name.casefold().startswith('fix_')
+
+
 def hash_files(files: Mapping[str, Path]) -> str:
     """Return the ``source.hash``: the SHA-1 of the file, or of the sorted names and SHA-1s of a folder's files."""
     if list(files) == ['']:
@@ -84,5 +89,5 @@ def find(source: Source, dats: Path, wanted: Callable[[Path], bool] = lambda _pa
         if source.kind == 'folder':
             if path.is_dir() and (files := folder_files(path, source.folder_files)):
                 yield Found(source, path, files)
-        elif path.is_file() and path.suffix.lower() in SUFFIXES:
+        elif path.is_file() and path.suffix.lower() in SUFFIXES and not is_fix_dat(path):
             yield Found(source, path, {'': path})
