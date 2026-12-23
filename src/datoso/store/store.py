@@ -64,6 +64,7 @@ class Store:
         self.locks = Locks(self.root)
         self.manifest: dict = {'schema': SCHEMA, 'runs': {}}
         self._records: dict[str, dict[str, Record]] = {}
+        self._read: dict[str, tuple[int, int] | None] = {}  # each seed file as it was when read or written
 
     # ------------------------------------------------------------------ paths
 
@@ -114,11 +115,27 @@ class Store:
         if not path.is_file():
             return {}
         where = f'{RECORDS}/{seed}.json'
+        self._read[seed] = self._signature(seed)
         try:
             return {name: Record.from_json(seed, name, data, where)
                     for name, data in self._read_json(path).items()}
         except RecordError as exc:
             raise StoreError(str(exc)) from exc
+
+    def _signature(self, seed: str) -> tuple[int, int] | None:
+        """Return what changes when another process writes a seed file."""
+        try:
+            stat = self.seed_path(seed).stat()
+        except FileNotFoundError:
+            return None
+        return stat.st_mtime_ns, stat.st_ino
+
+    def refresh(self, seed: str) -> bool:
+        """Read a seed file again if another process wrote it; return whether it did."""
+        changed = self._signature(seed) != self._read.get(seed)
+        if changed:
+            self._records[seed] = self._read_seed(seed)
+        return changed
 
     # ------------------------------------------------------------------ queries (in memory)
 
@@ -142,19 +159,24 @@ class Store:
     # ------------------------------------------------------------------ writing
 
     def save(self, record: Record) -> None:
-        """Put a record in memory and write its seed file (atomic, decision 2c)."""
-        self._records.setdefault(record.seed, {})[record.name] = record
-        self.write_seed(record.seed)
+        """Put a record in memory and write its seed file (atomic, decision 2c), with what others wrote in it."""
+        with self.locks.write(record.seed):
+            self.refresh(record.seed)
+            self._records.setdefault(record.seed, {})[record.name] = record
+            self.write_seed(record.seed)
 
     def delete(self, seed: str, name: str) -> None:
         """Remove a record and write its seed file."""
-        if self._records.get(seed, {}).pop(name, None) is not None:
-            self.write_seed(seed)
+        with self.locks.write(seed):
+            self.refresh(seed)
+            if self._records.get(seed, {}).pop(name, None) is not None:
+                self.write_seed(seed)
 
     def write_seed(self, seed: str) -> None:
         """Write one seed file from memory (by name, for stable diffs)."""
         records = self._records.get(seed, {})
         write_atomic(self.seed_path(seed), _dump({name: records[name].to_json() for name in sorted(records)}))
+        self._read[seed] = self._signature(seed)
 
     def write_manifest(self) -> None:
         """Write ``datoso.json``."""
@@ -174,7 +196,8 @@ class Store:
         The seed file is read again under the record's DAT lock and that seed's lock; if the record changed (by
         another process, or by hand), ``EditConflictError`` says what is there now and nothing is written.
         """
-        with self.locks.dats([(record.seed, record.name)], timeout=30), self.locks.seed(record.seed):
+        with self.locks.dats([(record.seed, record.name)], timeout=30), self.locks.seed(record.seed), \
+                self.locks.write(record.seed):
             on_disk = self._read_seed(record.seed)
             current = on_disk.get(record.name)
             if (current.to_json() if current else None) != (original.to_json() if original else None):

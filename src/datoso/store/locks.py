@@ -2,6 +2,7 @@
 
 - ``datoso.lock``: shared by seed runs, exclusive for global operations (migration, ``import``, rules update).
 - ``<seed>.lock``: exclusive, for one seed's run.
+- ``<seed>.write.lock``: exclusive, for each write of a seed's records (a run may write another seed's).
 - DAT locks (``dats/<seed>/<sha1 of the name>.lock``): a DAT and its parents are taken together, in sorted order,
   so two processes cannot deadlock.
 
@@ -141,6 +142,10 @@ class Locks:
     def seed(self, seed: str) -> FileLock:
         """``<seed>.lock``, exclusive: one run of that seed at a time."""
         return FileLock(self.folder / f'{seed}.lock', f'seed {seed}')
+
+    def write(self, seed: str) -> FileLock:
+        """``<seed>.write.lock``, exclusive and short: while the seed's records file is read again and written."""
+        return FileLock(self.folder / f'{seed}.write.lock', f'the records of {seed}')
 
     def dat(self, seed: str, name: str) -> FileLock:
         """Return the lock of one DAT (its file name is the SHA-1 of the DAT name; the file says the real name)."""

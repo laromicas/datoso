@@ -46,6 +46,7 @@ class Plan:
     action: Action
     reason: str = ''
     warning: str | None = None
+    older: bool = False  # the download is older than the placed DAT, whose source stays
 
 
 def plan_dat(  # noqa: PLR0911 - one return per plan result
@@ -69,10 +70,11 @@ def plan_dat(  # noqa: PLR0911 - one return per plan result
         rebuild = rebuild or 'Overwrite'
     elif record.state.reprocess:
         rebuild = rebuild or 'marked for reprocessing'
+    older = source.action is Action.SKIP_OLDER
     if rebuild:
-        return Plan(Action.REPROCESS, rebuild, source.warning)
+        return Plan(Action.REPROCESS, rebuild, source.warning, older)
     if (record.placement.path, record.placement.file) != _place_for(record, new, source):
-        return Plan(Action.MOVE, f'{record.placement.path} → {new.target.path}', source.warning)
+        return Plan(Action.MOVE, f'{record.placement.path} → {new.target.path}', source.warning, older)
     return source
 
 
@@ -99,7 +101,7 @@ def _by_source(record: Record, new: Record, policy: Policy) -> Plan:  # noqa: PL
     if order is Order.EQUAL and record.source.hash is None:
         return Plan(Action.UNCHANGED, 'same stamp (the record had no hash yet)')
     if order is Order.OLDER and policy.older == 'skip' and not policy.allow_older:
-        return Plan(Action.SKIP_OLDER, 'the placed DAT is newer')
+        return Plan(Action.SKIP_OLDER, 'the placed DAT is newer', older=True)
     if order is Order.UNKNOWN:
         return Plan(Action.UPDATE, 'changed', 'can not tell which DAT is newer: replaced')
     return Plan(Action.UPDATE, 'newer' if order is Order.NEWER else 'changed')
