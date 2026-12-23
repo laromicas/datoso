@@ -1,13 +1,13 @@
 """The core resolver (O4b.3): from a namer's raw parts to the DatRoot path. Pure: the same input, the same path.
 
 Order: the systems sheet by ``(company, system)`` (its values win over the namer), then the sheet's ``extra_configs``
-for the seed, then the prefix, then ``prefix/company/system/suffixes…``.
+for the seed, then the prefix, then ``prefix/company/system/collection/suffixes…``.
 """
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from datoso.seed.api import AUTO, SHEET
+from datoso.seed.api import AUTO
 from datoso.store.records import Calculated, Location, Naming
 
 if TYPE_CHECKING:
@@ -34,9 +34,10 @@ class Systems:
 def raw_naming(parts: NameParts) -> Naming:
     """Return a namer's parts as the record's ``naming`` group (kept, so a recalculation needs no DAT)."""
     return Naming(
-        company=parts.company, system=parts.system, suffixes=list(parts.suffixes), modifier=parts.modifier,
+        company=parts.company, system=parts.system, collection=parts.collection,
+        suffixes=list(parts.suffixes), modifier=parts.modifier,
         system_type=parts.system_type, prefix=parts.prefix,
-        tags=[tag for tag in (parts.suffixes if parts.tags is None else parts.tags) if tag != SHEET],
+        tags=list(parts.suffixes if parts.tags is None else parts.tags),
     )
 
 
@@ -45,23 +46,24 @@ def resolve(  # noqa: PLR0913
     use_systems: bool = True, last_folder: str | None = None,
 ) -> Calculated:
     """Return the calculated path and names; ``last_folder`` is added at the end (``ReleaseFolder``)."""
-    own = naming.suffixes if SHEET in naming.suffixes else [SHEET]
-    given = [] if SHEET in naming.suffixes else naming.suffixes  # what the sheet's suffix replaces
+    row = systems.find(naming.company, naming.system) if use_systems else {}
+    collection = (row.get('override') or {}).get('collection') or naming.collection
+    own = '/'.join(naming.suffixes) or None
     values: dict[str, str | None] = {
-        'company': naming.company, 'system': naming.system, 'suffix': '/'.join(given) or None,
-        'modifier': naming.modifier, 'system_type': naming.system_type,
+        'company': naming.company, 'system': naming.system, 'modifier': naming.modifier,
+        'system_type': naming.system_type, 'suffix': None if collection else own,
     }
-    if use_systems:
-        _apply_sheet(values, systems.find(naming.company, naming.system), naming.tags, systems_key)
+    _apply_sheet(values, row, naming.tags, systems_key)
     prefix = naming.prefix
     if prefix == AUTO:
         key = values['modifier'] or values['system_type']
         prefix = prefixes.get(key) if key else None
-    suffixes = [values['suffix'] if folder == SHEET else folder for folder in own]
-    folders = [prefix, values['company'], values['system'], *suffixes, last_folder]
+    folders = [prefix, values['company'], values['system'], collection, values['suffix'],
+               own if collection else None, last_folder]
     return Calculated(
         path='/'.join(folder.rstrip('/') or folder for folder in folders if folder), file=file,
-        company=values['company'], system=values['system'], system_type=values['system_type'], prefix=prefix or None,
+        company=values['company'], system=values['system'], collection=collection,
+        system_type=values['system_type'], prefix=prefix or None,
     )
 
 

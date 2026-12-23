@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from datoso.settings import Settings
 
 AUTO = 'AUTO'  # NameParts.prefix: core takes PREFIXES[modifier or system_type]
-SHEET = 'SHEET'  # in NameParts.suffixes: where the sheet's suffix goes (without it, the sheet replaces them all)
 _EMPTY: Mapping[str, Any] = MappingProxyType({})
 
 
@@ -62,10 +61,14 @@ class NameContext:
 
 @dataclass(frozen=True)
 class NameParts:
-    """What a namer gives; the path is ``prefix/company/system/suffixes…`` after the systems sheet."""
+    """What a namer gives; the path is ``prefix/company/system/collection/suffixes…``.
+
+    A suffix from the systems sheet replaces ``suffixes``; with a ``collection`` it goes between the two.
+    """
 
     company: str | None = None
     system: str | None = None
+    collection: str | None = None  # a group that covers many systems and keeps its own folder in each
     suffixes: tuple[str, ...] = ()
     modifier: str | None = None
     system_type: str | None = None  # None: from the systems sheet

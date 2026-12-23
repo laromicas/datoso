@@ -112,6 +112,7 @@ class Naming(Group):
 
     company: str | None = None
     system: str | None = None
+    collection: str | None = None
     suffixes: list[str] = field(default_factory=list)
     modifier: str | None = None
     system_type: str | None = None
@@ -129,6 +130,7 @@ class Calculated(Group):
     file: str | None = None
     company: str | None = None
     system: str | None = None
+    collection: str | None = None
     system_type: str | None = None
     prefix: str | None = None
 

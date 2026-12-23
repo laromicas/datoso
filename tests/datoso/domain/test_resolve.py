@@ -1,8 +1,8 @@
-"""The resolver (O4b.3): the sheet wins, extra_configs, prefix, tags, the SHEET marker, settings.path."""
+"""The resolver (O4b.3): the sheet wins, extra_configs, prefix, tags, collections, settings.path."""
 import pytest
 
 from datoso.domain.resolve import Systems, raw_naming, resolve, target_of
-from datoso.seed import SHEET, NameParts
+from datoso.seed import NameParts
 from datoso.store.records import SettingsGroup
 
 SYSTEMS = Systems([
@@ -12,6 +12,7 @@ SYSTEMS = Systems([
     {'company': 'Sony', 'system': 'PlayStation', 'system_type': 'Handheld'},  # a duplicate: the first row wins
     {'company': None, 'system': 'Sega ALLS', 'system_type': 'Arcade',
      'override': {'company': 'Sega', 'system': 'Alls', 'suffix': 'DataCollective', 'modifier': ''}},
+    {'company': None, 'system': 'By sheet', 'system_type': 'Arcade', 'override': {'collection': 'DataCollective'}},
     {'company': 'Acorn', 'system': 'Risc', 'system_type': 'Computer', 'extra_configs': {
         'additional_suffix': {'nointro': 'More'}}},
 ])
@@ -25,14 +26,15 @@ def path(parts, key='redump', **options):
 @pytest.mark.parametrize(('parts', 'key', 'expected'), [
     (NameParts('Sony', 'PlayStation'), 'redump', 'Consoles/Sony/PlayStation/Discs'),
     (NameParts('Sony', 'PlayStation'), 'nointro', 'Consoles/Sony/PlayStation'),
-    (NameParts('Sony', 'PlayStation', ('Demos', 'EU')), 'redump', 'Consoles/Sony/PlayStation/Demos/EU'),
+    (NameParts('Sony', 'PlayStation', suffixes=('Demos', 'EU')), 'redump', 'Consoles/Sony/PlayStation/Demos/EU'),
     (NameParts('Sony', 'PlayStation', tags=('SBI Subchannels',)), 'redump', 'Consoles/Sony/PlayStation/SBI Subchannels'),
     (NameParts('Sony', 'PlayStation', tags=('Unknown', 'Off')), 'redump', 'Consoles/Sony/PlayStation/Discs'),
-    (NameParts('Sony', 'PlayStation', ('Dev Kit',)), 'redump', 'Other/Source Code/Sony/PlayStation/Dev Kit'),
-    (NameParts(None, 'Sega ALLS', ('x',)), 'eggman', 'Arcade/Sega/Alls/DataCollective'),  # the sheet replaces
-    (NameParts(None, 'Sega ALLS', ('First', SHEET, 'Last')), 'eggman', 'Arcade/Sega/Alls/First/DataCollective/Last'),
-    (NameParts('Sony', 'PlayStation', ('First', SHEET)), 'nointro', 'Consoles/Sony/PlayStation/First'),
-    (NameParts('Acorn', 'Risc', ('a',)), 'nointro', 'Computer/Acorn/Risc/a/More'),
+    (NameParts('Sony', 'PlayStation', suffixes=('Dev Kit',)), 'redump', 'Other/Source Code/Sony/PlayStation/Dev Kit'),
+    (NameParts(None, 'Sega ALLS', suffixes=('x',)), 'eggman', 'Arcade/Sega/Alls/DataCollective'),  # the sheet replaces
+    (NameParts(None, 'Sega ALLS', 'Lost Level', ('Extras',)), 'eggman', 'Arcade/Sega/Alls/Lost Level/DataCollective/Extras'),
+    (NameParts('Sony', 'PlayStation', 'Lost Level'), 'nointro', 'Consoles/Sony/PlayStation/Lost Level'),
+    (NameParts(None, 'By sheet', suffixes=('x',)), 'eggman', 'Arcade/By sheet/DataCollective/x'),
+    (NameParts('Acorn', 'Risc', suffixes=('a',)), 'nointro', 'Computer/Acorn/Risc/a/More'),
     (NameParts('Not', 'Listed'), 'redump', 'Not/Listed'),
     (NameParts('Not', 'Listed', modifier='Source Code'), 'redump', 'Other/Source Code/Not/Listed'),
     (NameParts('Sony', 'PlayStation', prefix='Emulators'), 'nointro', 'Emulators/Sony/PlayStation'),
@@ -49,10 +51,10 @@ def test_opt_out_and_last_folder():
 
 
 def test_calculated_holds_the_resolved_names_and_naming_the_raw_ones():
-    naming = raw_naming(NameParts(None, 'Sega ALLS', ('a', SHEET)))
+    naming = raw_naming(NameParts(None, 'Sega ALLS', 'Mine', ('a',)))
     calculated = resolve(naming, 'f.dat', systems=SYSTEMS, prefixes=PREFIXES, systems_key='eggman')
-    assert (calculated.company, calculated.system, calculated.system_type, calculated.file) == \
-        ('Sega', 'Alls', 'Arcade', 'f.dat')
+    assert (calculated.company, calculated.system, calculated.system_type, calculated.collection) == \
+        ('Sega', 'Alls', 'Arcade', 'Mine')
     assert (naming.company, naming.system, naming.prefix, naming.tags) == (None, 'Sega ALLS', 'AUTO', ['a'])
 
 

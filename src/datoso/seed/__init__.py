@@ -2,7 +2,6 @@
 from datoso.errors import SeedError, SeedFetchError, SeedProcessError
 from datoso.seed.api import (
     AUTO,
-    SHEET,
     DatInfo,
     Export,
     NameContext,
@@ -14,6 +13,6 @@ from datoso.seed.api import (
 from datoso.seed.naming import groups, last_group, remove_extra_spaces, split_name
 
 __all__ = [
-    'AUTO', 'SHEET', 'DatInfo', 'Export', 'NameContext', 'NameParts', 'SeedDefinition', 'SeedError', 'SeedFetchError',
+    'AUTO', 'DatInfo', 'Export', 'NameContext', 'NameParts', 'SeedDefinition', 'SeedError', 'SeedFetchError',
     'SeedProcessError', 'SeedSettings', 'Source', 'groups', 'last_group', 'remove_extra_spaces', 'split_name',
 ]
