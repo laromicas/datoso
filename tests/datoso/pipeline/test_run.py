@@ -1,4 +1,5 @@
 """A run of the pipeline: what each DAT gets, and what stays when something fails."""
+import json
 import shutil
 from dataclasses import replace
 
@@ -235,8 +236,9 @@ def test_a_record_with_no_hash_and_an_older_download(work):
     assert work.tree()['One/one.dat'] == dat_text('One', 'ab', '2024-02-01')
 
 
-def test_mia_marks_stay_when_a_dat_is_built_again_without_its_download(work, monkeypatch):
-    monkeypatch.setattr(run_module.Mias, 'load', classmethod(lambda cls, _path: cls([{'sha1': 'c' * 40}])))
+def test_mia_marks_stay_when_a_dat_is_built_again_without_its_download(work):
+    work.mias = work.root.parent / 'mia.json'
+    work.mias.write_text(json.dumps({'1': {'sha1': 'c' * 40}}))
     work.source = Source('', namer, mia=True)
     work.settings = {'PROCESS': {**ON['PROCESS'], 'ProcessMissingInAction': 'true'}}
     work.dats(child=dat_text('Child', 'abc'), parent=dat_text('Parent', 'a'))

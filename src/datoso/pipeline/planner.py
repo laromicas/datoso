@@ -40,6 +40,7 @@ class Workspace:
     downloads: Path
     dat_root: Path
     systems: Systems = field(default_factory=Systems)
+    mias: Path | None = None  # mia.json
 
     @property
     def prefixes(self) -> Mapping[str, str]:
@@ -211,7 +212,7 @@ class Planner:
             last_folder=self._process('ReleaseFolder') if dat.use is Use.OWN_RECORD else None,
             always_discs=source.discs and self._flag('AlwaysDiscs'))
         if target is None:
-            target = _contents_place(name, settings, calculated) if source.copy_contents \
+            target = contents_place(name, settings, calculated) if source.copy_contents \
                 else target_of(settings, calculated)
         return Record(seed, name, settings=settings, naming=naming, calculated=calculated, target=target,
                       source=RecordSource(str(dat.found.path), dat.full_name, file_hash, dat.stamp))
@@ -310,7 +311,7 @@ class Planner:
         return [planned[key] for key in graph.order(planned)] + others
 
 
-def _contents_place(name: str, settings: SettingsGroup, calculated: Any) -> Location:  # noqa: ANN401
+def contents_place(name: str, settings: SettingsGroup, calculated: Any) -> Location:  # noqa: ANN401
     """Return the place of a folder DAT whose contents go straight into its path, which must be its own folder."""
     path = settings.path or calculated.path or ''
     parent, _, last = path.rstrip('/').rpartition('/')
