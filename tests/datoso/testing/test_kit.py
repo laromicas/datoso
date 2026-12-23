@@ -75,6 +75,7 @@ def test_run_offline(tmp_path):
     run = run_offline(SEED, site, tmp_path)
     assert (run.fetched.result, run.processed.exit_code) == ('ok', 0)
     assert (run.downloaded, run.placed) == (['a.dat'], ['Acorn/One/a.dat'])
+    assert not run_offline(SEED, site, tmp_path).fetched.changed  # the second run knows the first one
     (site / 'responses.json').write_text('{"responses": []}')
     run = run_offline(SEED, site, tmp_path / 'other')
     assert (run.fetched.result, run.processed) == ('failed', None)
