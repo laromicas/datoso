@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     from datoso.seed.api import NameParts
     from datoso.store.records import SettingsGroup
 
+DISCS = 'Discs'
+
 
 class Systems:
     """The rows of the systems sheet, found by their exact ``(company, system)`` (the first row wins)."""
@@ -43,9 +45,13 @@ def raw_naming(parts: NameParts) -> Naming:
 
 def resolve(  # noqa: PLR0913
     naming: Naming, file: str, *, systems: Systems, prefixes: Mapping[str, str], systems_key: str,
-    use_systems: bool = True, last_folder: str | None = None,
+    use_systems: bool = True, last_folder: str | None = None, always_discs: bool = False,
 ) -> Calculated:
-    """Return the calculated path and names; ``last_folder`` is added at the end (``ReleaseFolder``)."""
+    """Return the calculated path and names; ``last_folder`` is added at the end (``ReleaseFolder``).
+
+    ``always_discs``: a DAT with no suffix and no collection goes in ``Discs`` (the ``AlwaysDiscs`` setting, for a
+    source of discs).
+    """
     row = systems.find(naming.company, naming.system) if use_systems else {}
     collection = (row.get('override') or {}).get('collection') or naming.collection
     own = '/'.join(naming.suffixes) or None
@@ -54,6 +60,8 @@ def resolve(  # noqa: PLR0913
         'system_type': naming.system_type, 'suffix': None if collection else own,
     }
     _apply_sheet(values, row, naming.tags, systems_key)
+    if always_discs and not values['suffix'] and not collection:
+        values['suffix'] = DISCS
     prefix = naming.prefix
     if prefix == AUTO:
         key = values['modifier'] or values['system_type']
@@ -70,7 +78,10 @@ def resolve(  # noqa: PLR0913
 def _apply_sheet(values: dict[str, str | None], row: Mapping[str, Any], tags: list[str], systems_key: str) -> None:
     if row.get('system_type'):
         values['system_type'] = row['system_type']
-        values.update({key: value for key, value in (row.get('override') or {}).items() if value and key in values})
+        override = row.get('override') or {}
+        values.update({key: value for key, value in override.items() if value and key in values})
+        if override.get('company') == '':  # the system has no company folder (null is ignored, as in 1.x)
+            values['company'] = None
     extra = row.get('extra_configs') or {}
     if not values['suffix'] and (extra.get('empty_suffix') or {}).get(systems_key):
         values['suffix'] = extra['empty_suffix'][systems_key]

@@ -13,6 +13,8 @@ SYSTEMS = Systems([
     {'company': None, 'system': 'Sega ALLS', 'system_type': 'Arcade',
      'override': {'company': 'Sega', 'system': 'Alls', 'suffix': 'DataCollective', 'modifier': ''}},
     {'company': None, 'system': 'By sheet', 'system_type': 'Arcade', 'override': {'collection': 'DataCollective'}},
+    {'company': 'Audio CD', 'system': 'Tracks', 'system_type': 'Computer', 'override': {'company': '', 'system': 'Audio CD'}},
+    {'company': 'Audio CD', 'system': 'Old', 'system_type': 'Computer', 'override': {'company': None, 'system': 'New'}},
     {'company': 'Acorn', 'system': 'Risc', 'system_type': 'Computer', 'extra_configs': {
         'additional_suffix': {'nointro': 'More'}}},
 ])
@@ -35,6 +37,8 @@ def path(parts, key='redump', **options):
     (NameParts('Sony', 'PlayStation', 'Lost Level'), 'nointro', 'Consoles/Sony/PlayStation/Lost Level'),
     (NameParts(None, 'By sheet', suffixes=('x',)), 'eggman', 'Arcade/By sheet/DataCollective/x'),
     (NameParts('Acorn', 'Risc', suffixes=('a',)), 'nointro', 'Computer/Acorn/Risc/a/More'),
+    (NameParts('Audio CD', 'Tracks'), 'nointro', 'Computer/Audio CD'),  # '' in the sheet: no company folder
+    (NameParts('Audio CD', 'Old'), 'nointro', 'Computer/Audio CD/New'),  # null: ignored, as in 1.x
     (NameParts('Not', 'Listed'), 'redump', 'Not/Listed'),
     (NameParts('Not', 'Listed', modifier='Source Code'), 'redump', 'Other/Source Code/Not/Listed'),
     (NameParts('Sony', 'PlayStation', prefix='Emulators'), 'nointro', 'Emulators/Sony/PlayStation'),
@@ -48,6 +52,16 @@ def test_paths(parts, key, expected):
 def test_opt_out_and_last_folder():
     assert path(NameParts('Sony', 'PlayStation'), use_systems=False) == 'Sony/PlayStation'
     assert path(NameParts('Sony', 'PlayStation'), last_folder='release') == 'Consoles/Sony/PlayStation/Discs/release'
+
+
+def test_always_discs_only_fills_an_empty_suffix():
+    def discs(parts, key='nointro'):
+        return path(parts, key, always_discs=True)
+    assert discs(NameParts('Sony', 'PlayStation')) == 'Consoles/Sony/PlayStation/Discs'
+    assert discs(NameParts('Not', 'Listed')) == 'Not/Listed/Discs'
+    assert discs(NameParts('Sony', 'PlayStation'), 'redump') == 'Consoles/Sony/PlayStation/Discs'  # not twice
+    assert discs(NameParts('Sony', 'PlayStation', suffixes=('Demos',))) == 'Consoles/Sony/PlayStation/Demos'
+    assert discs(NameParts('Sony', 'PlayStation', 'Lost Level')) == 'Consoles/Sony/PlayStation/Lost Level'
 
 
 def test_calculated_holds_the_resolved_names_and_naming_the_raw_ones():

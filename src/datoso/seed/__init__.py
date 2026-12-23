@@ -1,5 +1,5 @@
 """The public seed API (decision O4c): a seed imports only from here and from ``datoso.testing``."""
-from datoso.errors import SeedError, SeedFetchError, SeedProcessError
+from datoso.errors import DownloadError, SeedError, SeedFetchError, SeedProcessError
 from datoso.seed.api import (
     AUTO,
     DatInfo,
@@ -10,9 +10,11 @@ from datoso.seed.api import (
     SeedSettings,
     Source,
 )
+from datoso.seed.fetch import FetchContext
 from datoso.seed.naming import groups, last_group, remove_extra_spaces, split_name
 
 __all__ = [
-    'AUTO', 'DatInfo', 'Export', 'NameContext', 'NameParts', 'SeedDefinition', 'SeedError', 'SeedFetchError',
-    'SeedProcessError', 'SeedSettings', 'Source', 'groups', 'last_group', 'remove_extra_spaces', 'split_name',
+    'AUTO', 'DatInfo', 'DownloadError', 'Export', 'FetchContext', 'NameContext', 'NameParts', 'SeedDefinition',
+    'SeedError', 'SeedFetchError', 'SeedProcessError', 'SeedSettings', 'Source', 'groups', 'last_group',
+    'remove_extra_spaces', 'split_name',
 ]
