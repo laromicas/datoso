@@ -13,6 +13,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
+    from datoso.seed.fetch import FetchContext
     from datoso.settings import Settings
 
 AUTO = 'AUTO'  # NameParts.prefix: core takes PREFIXES[modifier or system_type]
@@ -99,6 +100,7 @@ class Source:
     defaults: Mapping[str, Any] = field(default_factory=lambda: _EMPTY)  # settings of a new record
     systems_key: str | None = None  # key of the sheet's extra_configs; None: the seed name
     resolve: bool = True  # False: skip the systems sheet
+    discs: bool = False  # its DATs are discs: with ``AlwaysDiscs`` they always get a ``Discs`` folder
 
 
 @dataclass(frozen=True)
@@ -122,12 +124,13 @@ class SeedDefinition:
     prefix: str
     description: str
     version: str
-    fetch: Callable[..., None]
+    fetch: Callable[[FetchContext], None] | None  # None: the user puts the DATs in the download folder
     sources: Sources
     rules: tuple[Mapping[str, Any], ...] = ()
     options: tuple[Any, ...] = ()
     exports: tuple[Export, ...] = ()
     older_policy: Literal['skip', 'replace'] = 'skip'
+    folder: str | None = None  # its download folder; None: the name
 
     def sources_for(self, settings: SeedSettings) -> tuple[Source, ...]:
         """Return the sources (which may depend on the settings)."""

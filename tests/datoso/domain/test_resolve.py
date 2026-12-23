@@ -54,6 +54,16 @@ def test_opt_out_and_last_folder():
     assert path(NameParts('Sony', 'PlayStation'), last_folder='release') == 'Consoles/Sony/PlayStation/Discs/release'
 
 
+def test_always_discs_only_fills_an_empty_suffix():
+    def discs(parts, key='nointro'):
+        return path(parts, key, always_discs=True)
+    assert discs(NameParts('Sony', 'PlayStation')) == 'Consoles/Sony/PlayStation/Discs'
+    assert discs(NameParts('Not', 'Listed')) == 'Not/Listed/Discs'
+    assert discs(NameParts('Sony', 'PlayStation'), 'redump') == 'Consoles/Sony/PlayStation/Discs'  # not twice
+    assert discs(NameParts('Sony', 'PlayStation', suffixes=('Demos',))) == 'Consoles/Sony/PlayStation/Demos'
+    assert discs(NameParts('Sony', 'PlayStation', 'Lost Level')) == 'Consoles/Sony/PlayStation/Lost Level'
+
+
 def test_calculated_holds_the_resolved_names_and_naming_the_raw_ones():
     naming = raw_naming(NameParts(None, 'Sega ALLS', 'Mine', ('a',)))
     calculated = resolve(naming, 'f.dat', systems=SYSTEMS, prefixes=PREFIXES, systems_key='eggman')
