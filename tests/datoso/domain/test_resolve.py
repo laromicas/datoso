@@ -13,6 +13,8 @@ SYSTEMS = Systems([
     {'company': None, 'system': 'Sega ALLS', 'system_type': 'Arcade',
      'override': {'company': 'Sega', 'system': 'Alls', 'suffix': 'DataCollective', 'modifier': ''}},
     {'company': None, 'system': 'By sheet', 'system_type': 'Arcade', 'override': {'collection': 'DataCollective'}},
+    {'company': 'Audio CD', 'system': 'Tracks', 'system_type': 'Computer', 'override': {'company': '', 'system': 'Audio CD'}},
+    {'company': 'Audio CD', 'system': 'Old', 'system_type': 'Computer', 'override': {'company': None, 'system': 'New'}},
     {'company': 'Acorn', 'system': 'Risc', 'system_type': 'Computer', 'extra_configs': {
         'additional_suffix': {'nointro': 'More'}}},
 ])
@@ -35,6 +37,8 @@ def path(parts, key='redump', **options):
     (NameParts('Sony', 'PlayStation', 'Lost Level'), 'nointro', 'Consoles/Sony/PlayStation/Lost Level'),
     (NameParts(None, 'By sheet', suffixes=('x',)), 'eggman', 'Arcade/By sheet/DataCollective/x'),
     (NameParts('Acorn', 'Risc', suffixes=('a',)), 'nointro', 'Computer/Acorn/Risc/a/More'),
+    (NameParts('Audio CD', 'Tracks'), 'nointro', 'Computer/Audio CD'),  # '' in the sheet: no company folder
+    (NameParts('Audio CD', 'Old'), 'nointro', 'Computer/Audio CD/New'),  # null: ignored, as in 1.x
     (NameParts('Not', 'Listed'), 'redump', 'Not/Listed'),
     (NameParts('Not', 'Listed', modifier='Source Code'), 'redump', 'Other/Source Code/Not/Listed'),
     (NameParts('Sony', 'PlayStation', prefix='Emulators'), 'nointro', 'Emulators/Sony/PlayStation'),

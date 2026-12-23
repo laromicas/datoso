@@ -70,7 +70,10 @@ def resolve(  # noqa: PLR0913
 def _apply_sheet(values: dict[str, str | None], row: Mapping[str, Any], tags: list[str], systems_key: str) -> None:
     if row.get('system_type'):
         values['system_type'] = row['system_type']
-        values.update({key: value for key, value in (row.get('override') or {}).items() if value and key in values})
+        override = row.get('override') or {}
+        values.update({key: value for key, value in override.items() if value and key in values})
+        if override.get('company') == '':  # the system has no company folder (null is ignored, as in 1.x)
+            values['company'] = None
     extra = row.get('extra_configs') or {}
     if not values['suffix'] and (extra.get('empty_suffix') or {}).get(systems_key):
         values['suffix'] = extra['empty_suffix'][systems_key]
