@@ -116,8 +116,9 @@ class Naming(Group):
     modifier: str | None = None
     system_type: str | None = None
     prefix: str | None = None  # 'AUTO' stays AUTO here
+    tags: list[str] = field(default_factory=list)  # words for the sheet's if_suffix rows (O4b.2.1)
 
-    checks: ClassVar[dict[str, Any]] = {'suffixes': as_list}
+    checks: ClassVar[dict[str, Any]] = {'suffixes': as_list, 'tags': as_list}
 
 
 @dataclass
