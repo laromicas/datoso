@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from datoso.domain.release import Use, record_name, use_of
+from datoso.domain.release import Use, record_name, uses
 from datoso.domain.stamp import Order, compare, parse_date, parse_release, parse_version
 from datoso.store.records import Stamp
 
@@ -61,11 +61,21 @@ def test_compare(old, new, order):
     assert compare(old, new) is order
 
 
-@pytest.mark.parametrize(('mode', 'dated', 'release'), [
-    ('dated', Use.NORMAL, Use.SKIP), ('release', Use.SKIP, Use.NORMAL), ('both', Use.NORMAL, Use.OWN_RECORD),
+DATED, RELEASE = d('20261217-063752'), d('#3452 + z1757')
+
+
+@pytest.mark.parametrize(('mode', 'expected'), [
+    ('dated', [Use.NORMAL, Use.SKIP]), ('release', [Use.SKIP, Use.NORMAL]), ('both', [Use.NORMAL, Use.OWN_RECORD]),
 ])
-def test_release_mode(mode, dated, release):
-    assert use_of(d('20261217-063752'), mode) is dated
-    assert use_of(d('#3452 + z1757'), mode) is release
-    assert use_of(d(version='#114'), mode) is release
+def test_release_mode_chooses_between_both_kinds(mode, expected):
+    assert uses([DATED, RELEASE], mode) == expected
+
+
+@pytest.mark.parametrize('mode', ['dated', 'release'])
+def test_a_kind_that_is_alone_is_used(mode):
+    assert uses([DATED], mode) == uses([RELEASE], mode) == uses([d(version='#114')], mode) == [Use.NORMAL]
+
+
+def test_both_always_gives_a_release_dat_its_own_record():
+    assert uses([RELEASE], 'both') == [Use.OWN_RECORD]
     assert record_name('Nintendo - Nintendo Switch') == 'Nintendo - Nintendo Switch (release)'

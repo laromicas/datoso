@@ -47,9 +47,9 @@ def test_migrated_records_without_a_hash_use_the_stamp():
     assert act(rec(digest=None), rec(date='2026-12-05')) is Action.UPDATE
 
 
-def test_release_mode_change_replaces_without_a_warning():
+def test_the_other_kind_replaces_without_a_warning():
     plan = plan_dat(rec(), rec(digest='sha1:b', date='#3452'), Policy())
-    assert (plan.action, plan.reason, plan.warning) == (Action.UPDATE, 'ReleaseMode changed', None)
+    assert (plan.action, plan.reason, plan.warning) == (Action.UPDATE, 'the other kind (dated or release number)', None)
 
 
 def test_move_reprocess_and_both():
@@ -64,8 +64,10 @@ def test_move_reprocess_and_both():
     assert act(rec(), older_and_moved) is Action.MOVE  # the placed DAT still follows the sheet
 
 
-def test_not_placed_yet():
-    assert plan_dat(rec(placed=False), rec(), Policy()).reason == 'not placed yet'
+def test_a_record_with_no_file_is_placed_even_if_older_unless_disabled():
+    older = rec(digest='sha1:b', date='2026-11-02')
+    assert plan_dat(rec(placed=False), older, Policy()).reason == 'not placed yet'
+    assert act(rec(placed=False, status='disabled'), older) is Action.SKIP
 
 
 @pytest.mark.parametrize(('settings', 'placed', 'action'), [

@@ -94,7 +94,7 @@ def _by_source(record: Record, new: Record, policy: Policy) -> Plan:  # noqa: PL
         return Plan(Action.UNCHANGED)
     old_stamp, new_stamp = record.source.stamp, new.source.stamp
     if (release_of(old_stamp) is None) != (release_of(new_stamp) is None):
-        return Plan(Action.UPDATE, 'ReleaseMode changed')
+        return Plan(Action.UPDATE, 'the other kind (dated or release number)')
     order = compare(old_stamp, new_stamp, policy.date_format)
     if order is Order.EQUAL and record.source.hash is None:
         return Plan(Action.UNCHANGED, 'same stamp (the record had no hash yet)')

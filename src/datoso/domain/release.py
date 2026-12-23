@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 from datoso.domain.stamp import release_of
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from datoso.store.records import Stamp
 
 MODES = ('dated', 'release', 'both')
@@ -20,14 +22,17 @@ class Use(StrEnum):
     SKIP = 'skip'  # not processed, and not missing
 
 
-def use_of(stamp: Stamp, mode: str) -> Use:
-    """Say how a DAT is used under ``ReleaseMode``."""
-    release = release_of(stamp) is not None
+def uses(stamps: Sequence[Stamp], mode: str) -> list[Use]:
+    """Say how each DAT of one name is used under ``ReleaseMode``.
+
+    ``dated`` and ``release`` choose only when the download has both kinds; a kind that is alone is used.
+    """
+    releases = [release_of(stamp) is not None for stamp in stamps]
     if mode == 'both':
-        return Use.OWN_RECORD if release else Use.NORMAL
-    if mode == 'release':
-        return Use.NORMAL if release else Use.SKIP
-    return Use.SKIP if release else Use.NORMAL
+        return [Use.OWN_RECORD if release else Use.NORMAL for release in releases]
+    if len(set(releases)) < 2:  # noqa: PLR2004 - only one kind
+        return [Use.NORMAL] * len(releases)
+    return [Use.NORMAL if release == (mode == 'release') else Use.SKIP for release in releases]
 
 
 def record_name(name: str) -> str:
