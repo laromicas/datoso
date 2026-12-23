@@ -131,6 +131,7 @@ class SeedDefinition:
     exports: tuple[Export, ...] = ()
     older_policy: Literal['skip', 'replace'] = 'skip'
     folder: str | None = None  # its download folder; None: the name
+    backup: Literal['daily', 'files'] = 'daily'  # 'files' for versioned releases; [DOWNLOAD] BackupMode wins
 
     def sources_for(self, settings: SeedSettings) -> tuple[Source, ...]:
         """Return the sources (which may depend on the settings)."""

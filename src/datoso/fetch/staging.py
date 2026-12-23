@@ -27,22 +27,32 @@ def _within(path: str, folder: str) -> bool:
     return not folder or path == folder or path.startswith(f'{folder}/')
 
 
+@dataclass(frozen=True)
+class Origin:
+    """Where a file of the download comes from: a member of a zip, or a downloaded file (``member`` is ``None``)."""
+
+    archive: Path
+    member: str | None
+    sha1: str
+
+
 @dataclass
 class Coverage:
     """What a fetch brought: ``folders`` (``None``: everything) with an optional list of names, and what failed."""
 
     folders: dict[str, list[str] | None] | None = None
     failed: dict[str, str] = field(default_factory=dict)
+    same: set[str] = field(default_factory=set)  # nothing new in them
 
     def keeps_old(self, path: str) -> bool:
-        """Whether the old file or folder ``path`` stays (it failed, or this fetch did not cover it)."""
-        if any(_within(path, folder) for folder in self.failed):
+        """Whether the old file or folder ``path`` stays (it failed, did not change, or was not covered)."""
+        if any(_within(path, folder) for folder in (*self.failed, *self.same)):
             return True
         return self.folders is not None and not any(_within(path, folder) for folder in self.folders)
 
     def looks_inside(self, path: str) -> bool:
         """Whether part of the folder ``path`` is covered or failed on its own."""
-        return any(name != path and _within(name, path) for name in (*(self.folders or ()), *self.failed))
+        return any(name != path and _within(name, path) for name in (*(self.folders or ()), *self.failed, *self.same))
 
     def to_json(self) -> dict:
         """Return what the manifest keeps."""
@@ -103,6 +113,9 @@ class Staging:
             raise SeedFetchError(msg) from exc
         # From here the new download is in place: a folder that cannot be removed now goes at the next run.
         shutil.rmtree(self.old, ignore_errors=True)
+
+    def finish(self) -> None:
+        """Remove the work folder (after the backup, which uses the downloaded files)."""
         shutil.rmtree(self.work, ignore_errors=True)
 
     def _bring_old(self, folder: Path, name: str, coverage: Coverage) -> None:
@@ -130,13 +143,18 @@ def _link(origin: str | Path, target: str | Path) -> None:
         shutil.copy2(origin, target)
 
 
+def file_sha1(path: Path) -> str:
+    """Return the SHA-1 of a file."""
+    with path.open('rb') as file:
+        return hashlib.file_digest(file, 'sha1').hexdigest()
+
+
 def file_hashes(folder: Path) -> dict[str, str]:
     """Return the SHA-1 of every file, by its path in ``folder``."""
     hashes = {}
     for path in sorted(folder.rglob('*')):
         if path.is_file():
-            with path.open('rb') as file:
-                hashes[path.relative_to(folder).as_posix()] = hashlib.file_digest(file, 'sha1').hexdigest()
+            hashes[path.relative_to(folder).as_posix()] = file_sha1(path)
     return hashes
 
 

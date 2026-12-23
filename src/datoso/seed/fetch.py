@@ -22,10 +22,15 @@ class FetchContext(Protocol):
     log: logging.Logger
     work: Path  # a temporary folder, removed after the fetch
 
-    def download(self, url: str, name: str | None = None, *, into: str | None = None) -> Path:
+    def read(self, url: str) -> bytes:
+        """Return a page or an API answer (it is not part of the download). Raises ``DownloadError``."""
+
+    def download(self, url: str, name: str | None = None, *, into: str | None = None, group: str = '') -> Path:
         """Download a file and return it: into ``work``, or into the folder ``into`` of the download.
 
         ``name`` is its file name; without it, the server's name, else the URL's. Raises ``DownloadError``.
+        In the backup mode ``files``, ``group`` is its folder in the backup, and a file that is already there and did
+        not change on the site is not downloaded again: do not change the file this returns.
         """
 
     def extract(self, archive: Path, into: str = '', members: Callable[[str], bool] | Iterable[str] | None = None,
@@ -34,6 +39,12 @@ class FetchContext(Protocol):
 
         ``strip`` takes only what is under that folder of the zip, without it (e.g. ``repo-main/dats``); ``members``
         (names, or a function that accepts them) sees the names after ``strip``.
+        """
+
+    def unchanged(self, files: Iterable[Path], folder: str) -> bool:
+        """Whether ``folder`` of the last download was made from exactly these files, and they did not change.
+
+        If true, the old folder stays and there is nothing to extract. Always false in the backup mode ``daily``.
         """
 
     def folder(self, name: str = '') -> Path:

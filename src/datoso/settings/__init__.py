@@ -37,7 +37,7 @@ NEW_KEYS: dict[str, dict[str, str]] = {  # 2.0 keys not in the package datoso.in
     'PROCESS': {'RenameMode': 'confirm', 'RenameMinMatch': '90', 'OlderPolicy': 'skip', 'VanishedAfter': '3',
                 'VanishedAfterDays': '7', 'ReleaseMode': 'dated',
                 'ReleaseFolder': 'release', 'AlwaysDiscs': 'false', 'HookAfterFetch': '', 'HookAfterProcess': ''},
-    'DOWNLOAD': {'KeepBackups': '0', 'Retries': '3', 'Timeout': '60'},
+    'DOWNLOAD': {'BackupMode': '', 'KeepBackups': '0', 'Retries': '3', 'Timeout': '60'},
 }
 
 

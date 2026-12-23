@@ -12,6 +12,7 @@ from datoso.errors import SeedFetchError, report
 from datoso.fetch.backup import Backups
 from datoso.fetch.context import Context
 from datoso.fetch.download import Downloader, FetchProgress
+from datoso.fetch.kept import KeptFiles
 from datoso.fetch.staging import Coverage, Staging, file_hashes, fingerprint
 from datoso.seed.api import SeedSettings
 
@@ -43,9 +44,19 @@ class FetchResult:
         return EXIT_CODES[self.result]
 
 
-def run_fetch(definition: SeedDefinition, settings: Settings, store: Store, downloads: Path,
-              report_progress: Callable[[FetchProgress], None] | None = None) -> FetchResult:
-    """Fetch one seed into ``<downloads>/<seed>/dats``."""
+def backup_mode(definition: SeedDefinition, settings: Settings) -> str:
+    """Return ``daily`` or ``files``: ``[DOWNLOAD] BackupMode`` (global or per seed), else what the seed says."""
+    mode = (settings.get('DOWNLOAD', 'BackupMode', seed=definition.name) or definition.backup).strip().lower()
+    if mode not in ('daily', 'files'):
+        msg = f'[DOWNLOAD] BackupMode must be daily or files, not {mode}'
+        raise SeedFetchError(msg)
+    return mode
+
+
+def run_fetch(definition: SeedDefinition, settings: Settings, store: Store, downloads: Path,  # noqa: PLR0913
+              report_progress: Callable[[FetchProgress], None] | None = None, *,
+              redownload: bool = False) -> FetchResult:
+    """Fetch one seed into ``<downloads>/<seed>/dats``; ``redownload`` ignores the files already kept."""
     seed = definition.name
     if definition.fetch is None:
         msg = f'{seed} has no fetch: put its DATs in its download folder'
@@ -57,10 +68,13 @@ def run_fetch(definition: SeedDefinition, settings: Settings, store: Store, down
         timeout=settings.integer('DOWNLOAD', 'Timeout', 60, seed=seed), report=report_progress)
     before = store.manifest['runs'].get(seed, {}).get('fetched', {})
     try:
+        folder = staging.current.parent / 'backup'
+        kept = KeptFiles(folder, seed) if backup_mode(definition, settings) == 'files' else None
         staging.begin()
-        context = Context(seed, SeedSettings(settings, seed), staging, downloader)
+        context = Context(seed, SeedSettings(settings, seed), staging, downloader, kept=kept, redownload=redownload,
+                          made=_made(kept, before, definition))
         definition.fetch(context)
-        if staging.is_empty():
+        if staging.is_empty() and not context.coverage.same:
             errors = '; '.join(context.coverage.failed.values())
             msg = f'nothing was downloaded{f": {errors}" if errors else ""}'
             raise SeedFetchError(msg)  # noqa: TRY301 - the same path as the seed's own errors
@@ -76,12 +90,16 @@ def run_fetch(definition: SeedDefinition, settings: Settings, store: Store, down
     hashes = file_hashes(staging.current)
     download, error = fingerprint(hashes), None
     try:
-        Backups(staging.current.parent / 'backup', seed).add(
-            staging.current, hashes, datetime.now().astimezone().date(),
-            keep=settings.integer('DOWNLOAD', 'KeepBackups', 0, seed=seed))
+        day, keep = datetime.now().astimezone().date(), settings.integer('DOWNLOAD', 'KeepBackups', 0, seed=seed)
+        if kept:
+            kept.add(staging.current, hashes, day, keep=keep, origins=context.origins, published=context.published,
+                     download=download, version=definition.version)
+        else:
+            Backups(folder, seed).add(staging.current, hashes, day, keep=keep, origins=context.origins)
     except (OSError, SeedFetchError) as exc:
         report(exc, f'{seed}: the download is good, but its backup failed')
         error = f'backup: {exc}'
+    staging.finish()
     result = 'partial' if context.coverage.failed or error else 'ok'
     _save(store, seed, {'result': result, 'download': download, 'coverage': context.coverage.to_json()}
           | ({'error': error} if error else {}))
@@ -94,8 +112,11 @@ def restore_backup(definition: SeedDefinition, store: Store, downloads: Path, da
     before = store.manifest['runs'].get(definition.name, {}).get('fetched', {})
     try:
         staging.begin()
-        Backups(staging.current.parent / 'backup', definition.name).restore(day, staging.new)
+        folder = staging.current.parent / 'backup'
+        kept, daily = KeptFiles(folder, definition.name), Backups(folder, definition.name)
+        (kept if day in kept.dates() else daily).restore(day, staging.new)
         staging.commit(Coverage())
+        staging.finish()
     except BaseException:
         staging.discard(ignore_errors=True)
         raise
@@ -103,6 +124,14 @@ def restore_backup(definition: SeedDefinition, store: Store, downloads: Path, da
     _save(store, definition.name, {'result': 'ok', 'restored': day.isoformat(), 'download': download,
                                    'coverage': Coverage().to_json()})
     return FetchResult('ok', download, changed=download != before.get('download'))
+
+
+def _made(kept: KeptFiles | None, before: dict, definition: SeedDefinition) -> dict | None:
+    """Return the last snapshot if it says how ``dats/`` was made (not after a restore, or by another version)."""
+    last = kept.last() if kept else None
+    if last and last['download'] == before.get('download') and last['version'] == definition.version:
+        return last
+    return None
 
 
 def _save(store: Store, seed: str, fetched: dict) -> None:

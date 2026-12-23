@@ -5,13 +5,14 @@ Every failure is a ``DownloadError`` and leaves no file. A file appears under it
 from __future__ import annotations
 
 import contextlib
+import itertools
 import logging
 import shutil
 import subprocess
 import time
 from dataclasses import dataclass
 from email.message import Message
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self, TypeVar
 from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
@@ -23,6 +24,8 @@ from datoso.errors import DownloadError
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from pathlib import Path
+
+T = TypeVar('T')
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +49,31 @@ class FetchProgress:
     total: int | None = None
     is_file: bool = False  # done and total are bytes of one file
     finished: bool = False
+
+
+@dataclass(frozen=True)
+class SiteFile:
+    """What a server says about a file, to know later if it changed."""
+
+    etag: str | None = None
+    modified: str | None = None
+    size: int | None = None
+
+    @classmethod
+    def of(cls, response: requests.Response) -> Self:
+        """Read the headers."""
+        size = response.headers.get('Content-Length', '')
+        return cls(response.headers.get('ETag'), response.headers.get('Last-Modified'),
+                   int(size) if size.isdigit() and 'Content-Encoding' not in response.headers else None)
+
+    def same_as(self, before: SiteFile) -> bool:
+        """Whether it is still the file ``before`` (its size is the size of the kept file)."""
+        if self.size is not None and self.size != before.size:
+            return False
+        for now, then in ((self.etag, before.etag), (self.modified, before.modified)):
+            if now and then:
+                return now == then
+        return self.size is not None
 
 
 class _RetryableError(Exception):
@@ -84,27 +112,15 @@ class Downloader:
         self.retries, self.timeout, self.pause = retries, timeout, pause
         self.report = report or (lambda _progress: None)
         self.session = requests.Session()
-        self.session.headers['User-Agent'] = f'datoso/{__version__}'
+        self.session.headers.update({'User-Agent': f'datoso/{__version__}', 'Accept-Encoding': 'identity'})
+        self.answers: dict[str, SiteFile] = {}  # of the files this run downloaded
 
     def get(self, url: str, folder: Path, name: str | None = None) -> Path:
         """Download ``url`` into ``folder`` and return the file; ``name`` wins over the server's and the URL's."""
-        if urlsplit(url).scheme not in ('http', 'https'):
-            msg = f'{url}: not an http or https address'
-            raise DownloadError(msg)
         folder.mkdir(parents=True, exist_ok=True)
         partial = folder / f'.{uuid4().hex}.datoso-part'
         try:
-            for attempt in range(self.retries + 1):
-                try:
-                    found = self._try(url, partial, name)
-                    break
-                except _RetryableError as exc:
-                    if attempt == self.retries:
-                        msg = f'{url}: {exc}'
-                        raise DownloadError(msg) from exc
-                    wait = min(exc.wait if exc.wait is not None else self.pause * 2 ** attempt, MAX_WAIT)
-                    logger.info('Download failed, trying again in %.0f s: %s: %s', wait, url, exc)
-                    time.sleep(wait)
+            found = self._retry(url, lambda: self._try(url, partial, name))
             if not partial.is_file() or not partial.stat().st_size:
                 msg = f'{url}: the file is empty'
                 raise DownloadError(msg)
@@ -119,6 +135,40 @@ class Downloader:
             for leftover in (partial, partial.with_name(f'{partial.name}.aria2')):
                 leftover.unlink(missing_ok=True)
         return target
+
+    def read(self, url: str) -> bytes:
+        """Return what ``url`` answers."""
+        def read() -> bytes:
+            with self._open(url) as response:
+                try:
+                    return response.content
+                except requests.RequestException as exc:
+                    raise _RetryableError(exc) from exc
+        return self._retry(url, read)
+
+    def state(self, url: str) -> SiteFile:
+        """Return what the server says about ``url`` now, without its content."""
+        def state() -> SiteFile:
+            with self._open(url) as response:
+                return SiteFile.of(response)
+        return self._retry(url, state)
+
+    def _retry(self, url: str, action: Callable[[], T]) -> T:
+        """Do ``action``, again after a failure that may pass."""
+        if urlsplit(url).scheme not in ('http', 'https'):
+            msg = f'{url}: not an http or https address'
+            raise DownloadError(msg)
+        for attempt in itertools.count():
+            try:
+                return action()
+            except _RetryableError as exc:
+                if attempt >= self.retries:
+                    msg = f'{url}: {exc}'
+                    raise DownloadError(msg) from exc
+                wait = min(exc.wait if exc.wait is not None else self.pause * 2 ** attempt, MAX_WAIT)
+                logger.info('Download failed, trying again in %.0f s: %s: %s', wait, url, exc)
+                time.sleep(wait)
+        raise AssertionError  # pragma: no cover - the loop does not end
 
     def _try(self, url: str, partial: Path, name: str | None) -> str:
         """Download once into ``partial``; return the file name."""
@@ -160,9 +210,8 @@ class Downloader:
     def _requests(self, url: str, partial: Path, name: str | None) -> str:
         with self._open(url) as response:
             name = name or self._name(url, response)
-            size = response.headers.get('Content-Length', '')
-            total = int(size) if size.isdigit() and 'Content-Encoding' not in response.headers else None
-            done = 0
+            self.answers[url] = SiteFile.of(response)
+            total, done = self.answers[url].size, 0
             self.report(FetchProgress(name, 0, total, is_file=True))
             try:
                 with partial.open('wb') as file:

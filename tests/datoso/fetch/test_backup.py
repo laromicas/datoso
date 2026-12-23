@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from datoso.fetch.backup import LIST, BackupError, Backups
-from datoso.fetch.staging import file_hashes
+from datoso.fetch.staging import Origin, file_hashes
 
 DAY = date(2026, 12, 1)
 
@@ -137,6 +137,35 @@ def test_other_zips_are_not_touched(seed):
     assert (seed.folder / 'x-2026-11-30.zip').read_bytes() == before
     assert sorted(path.name for path in seed.folder.iterdir()) == [
         'other.zip', 'x-2026-11-30.zip', 'x-2026-12-01 (before 2.0).zip', 'x-2026-12-02.zip']
+
+
+def test_a_downloaded_zip_is_not_compressed_again(seed, tmp_path):
+    text, archive = 'line of a dat\n' * 500, tmp_path / 'all.zip'
+    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as opened:
+        opened.writestr('repo/a.dat', text)
+        opened.writestr('repo/edited.dat', text)
+        opened.writestr(zipfile.ZipInfo('repo/stored.dat'), text)  # not compressed
+    size = zipfile.ZipFile(archive).getinfo('repo/a.dat').compress_size
+    dats = tmp_path / 'dats'
+    dats.mkdir()
+    for name in ('a.dat', 'edited.dat', 'stored.dat', 'other.dat'):
+        (dats / name).write_text(text)
+    hashes = file_hashes(dats)
+    origins = {name: Origin(archive, f'repo/{name}', hashes[name]) for name in hashes if name != 'other.dat'}
+    origins['edited.dat'] = Origin(archive, 'repo/edited.dat', 'before the seed changed it')
+    seed.add(dats, hashes, DAY, origins=origins)
+    with zipfile.ZipFile(seed._path('2026-12-01')) as opened:
+        sizes = {name: opened.getinfo(name).compress_size for name in hashes}
+        assert opened.testzip() is None
+    assert sizes['a.dat'] == size
+    assert all(sizes[name] < size for name in ('edited.dat', 'stored.dat', 'other.dat'))
+    (dats / 'new.dat').write_text(text)
+    seed.add(dats, file_hashes(dats), DAY + timedelta(days=1))
+    with zipfile.ZipFile(seed._path('2026-12-02')) as opened:
+        assert opened.getinfo('a.dat').compress_size == size  # copied from the previous backup
+    seed.restore(DAY, tmp_path / 'back')
+    assert file_hashes(tmp_path / 'back') == hashes
+    assert seed.check() == []
 
 
 def test_export_is_one_complete_zip(seed, tmp_path):
