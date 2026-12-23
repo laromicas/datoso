@@ -78,7 +78,7 @@ def run_offline(seed: SeedDefinition, fixtures: str | Path, root: Path,
                 settings: Mapping[tuple[str, str], str] | None = None) -> OfflineRun:
     """Fetch from the answers of ``fixtures`` and process into ``root``/datroot, with the default settings."""
     values = {('DOWNLOAD', 'Retries'): '0', ('DOWNLOAD', 'PrefferDownloadUtility'): 'requests', **(settings or {})}
-    store = Store(root / 'store')
+    store = Store(root / 'store').load()  # a second run knows the first one
     downloads, dat_root = root / 'downloads', root / 'datroot'
     dat_root.mkdir(parents=True, exist_ok=True)
     options = test_settings(values)
