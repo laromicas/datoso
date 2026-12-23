@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from datoso.dats.model import Game, Header, Rom
+from datoso.dats.model import Dir, Game, Header, Rom
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -69,6 +69,7 @@ class _Reader:
         self.parser.EndElementHandler = self.end
         self.parser.CharacterDataHandler = self.text
         self.depth = 0
+        self.dirs: list[Dir] = []  # the open ``<dir>``s
         self.root: str | None = None
         self.header: Header | None = None
         self.builder: ET.TreeBuilder | None = None
@@ -89,12 +90,15 @@ class _Reader:
         self.depth += 1
         if self.depth == 1:
             self.root = name
-        elif self.depth == 2:  # noqa: PLR2004 - a child of the root: the header or a game
+        elif self.builder is None and name == 'dir':
+            self.dirs.append(Dir(attrs.get('name'), self.parser.CurrentByteIndex,
+                                 parent=self.dirs[-1] if self.dirs else None))
+        elif self.builder is None:  # a child of the root or of a ``<dir>``: the header or a game
             self.builder = ET.TreeBuilder()
             self.game_start = self.parser.CurrentByteIndex
             self.rom_ranges = []
         if self.builder is not None:
-            if self.depth == 3 and name in ROM_KINDS:  # noqa: PLR2004 - a dump of the game
+            if self.depth == len(self.dirs) + 3 and name in ROM_KINDS:  # a dump of the game
                 self.rom_starts.append(self.parser.CurrentByteIndex)
             self.builder.start(name, attrs)
 
@@ -105,10 +109,12 @@ class _Reader:
     def end(self, name: str) -> None:
         if self.builder is not None:
             self.builder.end(name)
-            if self.depth == 3 and name in ROM_KINDS:  # noqa: PLR2004
+            if self.depth == len(self.dirs) + 3 and name in ROM_KINDS:
                 self.rom_ranges.append((self.rom_starts.pop(), self.end_position()))
-            elif self.depth == 2:  # noqa: PLR2004
+            elif self.depth == len(self.dirs) + 2:
                 self.finish(name, self.builder.close())
+        elif self.dirs and self.depth > 1:
+            self.dirs.pop().end = self.end_position()
         self.depth -= 1
 
     def finish(self, name: str, element: ET.Element) -> None:
@@ -124,7 +130,8 @@ class _Reader:
         roms = [Rom(child.tag, {key: value for key in _keys(child) if (value := _text(child, key)) is not None},
                     *self.rom_ranges[index])
                 for index, child in enumerate(child for child in element if child.tag in ROM_KINDS)]
-        self.games.append(Game(name, _fields(element), roms, self.game_start, end))
+        self.games.append(Game(name, _fields(element), roms, self.game_start, end,
+                               self.dirs[-1] if self.dirs else None))
 
     def feed(self, *, until_header: bool = False) -> Iterator[Game]:
         """Parse the data; yield each game as soon as it ends."""

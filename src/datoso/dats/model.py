@@ -37,6 +37,16 @@ class Rom:
 
 
 @dataclass
+class Dir:
+    """A ``<dir>`` of an XML DAT, which holds games and other ``<dir>``s; ``end`` is known when it ends."""
+
+    name: str | None
+    start: int
+    end: int = 0
+    parent: Dir | None = None
+
+
+@dataclass
 class Game:
     """One game-like entry (``game``, ``machine``, ``software``, ``resource``, …) and its roms."""
 
@@ -45,6 +55,7 @@ class Game:
     roms: list[Rom] = field(default_factory=list)
     start: int = 0
     end: int = 0
+    folder: Dir | None = None  # the ``<dir>`` it is in
 
     @property
     def name(self) -> str | None:

@@ -25,20 +25,23 @@ class Owners:
         """Index the records that own their place."""
         self._slots: dict[tuple[str, str], str] = {}
         self._files: dict[tuple[str, str], str] = {}
+        self._places: dict[str, tuple[str, str, str | None]] = {}  # of each record: path, name, file
         for record in records:
             self.add(record)
 
     def add(self, record: Record) -> None:
         """Take the record's place (after a DAT is placed, or planned)."""
         if owns(record) and record.placement.path is not None:
+            self._places[record.key] = (record.placement.path, record.name, record.placement.file)
             self._slots.setdefault((record.placement.path, record.name), record.key)
             if record.placement.file:
                 self._files.setdefault((record.placement.path, record.placement.file), record.key)
 
     def remove(self, record: Record) -> None:
         """Free the record's place (before it moves)."""
-        for index in (self._slots, self._files):
-            for place in [place for place, key in index.items() if key == record.key]:
+        path, name, file = self._places.pop(record.key, (None, None, None))
+        for index, place in ((self._slots, (path, name)), (self._files, (path, file))):
+            if index.get(place) == record.key:
                 del index[place]
 
     def conflict(self, record: Record) -> str | None:

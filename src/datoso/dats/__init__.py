@@ -11,14 +11,14 @@ from typing import TYPE_CHECKING
 
 from datoso.dats import textdat, xmldat
 from datoso.dats.edit import EditError, Edits
-from datoso.dats.model import HASHES, Game, Header, Rom
+from datoso.dats.model import HASHES, Dir, Game, Header, Rom
 from datoso.dats.xmldat import DatReadError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-__all__ = ['HASHES', 'DatReadError', 'EditError', 'Edits', 'Game', 'Header', 'Rom', 'detect_format', 'iter_games',
-           'read_header']
+__all__ = ['HASHES', 'DatReadError', 'Dir', 'EditError', 'Edits', 'Game', 'Header', 'Rom', 'detect_format',
+           'iter_games', 'read_header']
 
 XML, CLRMAMEPRO, DOSCENTER = 'xml', 'clrmamepro', 'doscenter'
 SNIFF = 4096
