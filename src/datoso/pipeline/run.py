@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import logging
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from datoso.configuration import paths
 from datoso.dats import detect_format
 from datoso.domain.owner import Owners
 from datoso.domain.plan import Action
@@ -22,8 +22,6 @@ from datoso.pipeline.sources import folder_files
 from datoso.store.records import Location, State
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from datoso.features.merge import RomIndex
     from datoso.pipeline.planner import Item, Workspace
     from datoso.pipeline.sources import Files
@@ -31,6 +29,9 @@ if TYPE_CHECKING:
     from datoso.store.records import Record
 
 logger = logging.getLogger(__name__)
+
+
+Transform = Callable[[Path, str], None]  # the built DAT file and its seed:name
 
 
 class SourceChangedError(SeedProcessError):
@@ -76,10 +77,14 @@ def _text(place: Location) -> str | None:
 
 def process_seed(  # noqa: PLR0913
     definition: SeedDefinition, work: Workspace, *, dat_filter: str | None = None, dry_run: bool = False,
-    allow_older: bool = False, wait: bool = True, on_result: Callable[[DatResult], None] | None = None,
-    stop: Callable[[], bool] = lambda: False,
+    allow_older: bool = False, wait: bool = True, timeout: float | None = None,
+    on_plan: Callable[[list[DatResult]], None] | None = None, on_result: Callable[[DatResult], None] | None = None,
+    stop: Callable[[], bool] = lambda: False, transforms: tuple[Transform, ...] = (),
 ) -> RunReport:
-    """Process the download of a seed; ``dry_run`` only plans. ``stop`` is asked before each DAT."""
+    """Process the download of a seed; ``dry_run`` only plans. ``stop`` is asked before each DAT.
+
+    ``transforms`` change each built DAT file before it is placed (plugins).
+    """
     locks, report = work.store.locks, RunReport(definition.name, planned_only=dry_run)
 
     def add(result: DatResult) -> None:
@@ -87,20 +92,23 @@ def process_seed(  # noqa: PLR0913
         if on_result:
             on_result(result)
     shared, own = locks.store(shared=True), locks.seed(definition.name)
-    shared.acquire(wait=wait)
+    shared.acquire(wait=wait, timeout=timeout)
     try:
-        own.acquire(wait=wait)
+        own.acquire(wait=wait, timeout=timeout)
         work.store.load()
         planner = Planner(definition, work, allow_older=allow_older)
         if not dry_run:
             for record in work.store.records(definition.name):
                 planner.datroot.clean(record.placement)
         items = planner.run(dat_filter)
+        planned = [_planned(item) for item in items]
+        if on_plan:
+            on_plan(planned)
         if dry_run:
-            for item in items:
-                add(_planned(item))
+            for result in planned:
+                add(result)
             return report
-        executor = Executor(planner)
+        executor = Executor(planner, transforms)
         for item in items:
             if stop():
                 report.stopped = True
@@ -132,8 +140,9 @@ def _save_run(report: RunReport, work: Workspace, *, complete: bool) -> None:
 class Executor:
     """Executes the items of a plan."""
 
-    def __init__(self, planner: Planner) -> None:
+    def __init__(self, planner: Planner, transforms: tuple[Transform, ...] = ()) -> None:
         """Use the settings and the store of the planner."""
+        self.transforms = transforms
         self.planner, self.store, self.datroot = planner, planner.store, planner.datroot
         self.built: set[str] = set()
         self.owners = Owners(self.store.records())
@@ -210,12 +219,15 @@ class Executor:
         merged = Merged()
 
         def build(original: Path, target: Path) -> None:
-            if not merge or detect_format(original) is None:
+            is_dat = detect_format(original) is not None
+            if merge and is_dat:
+                edits, done = edits_for(original, merge)
+                edits.apply(original, target)
+                merged.add(done)
+            else:
                 shutil.copyfile(original, target)
-                return
-            edits, done = edits_for(original, merge)
-            edits.apply(original, target)
-            merged.add(done)
+            for transform in self.transforms if is_dat else ():
+                transform(target, item.key)
         self.datroot.place(self._originals(item), after.target, build, keep=self.planner.merges(after),
                            ours=before is not None and self.datroot.same(before.placement, after.target))
         if before and before.placement.file and not self.datroot.same(before.placement, after.target):
@@ -277,7 +289,7 @@ class Executor:
 
     @cached_property
     def _mias(self) -> Mias:
-        return Mias.load(paths.reference_file('mia.json'))
+        return Mias.load(self.planner.work.mias) if self.planner.work.mias else Mias()
 
     def _parent(self, key: str) -> RomIndex | None:
         """Return the roms of a parent as it is in the DatRoot (the last one read is kept in memory)."""

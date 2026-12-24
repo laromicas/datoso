@@ -182,6 +182,17 @@ class Store:
             if self._records.get(seed, {}).pop(name, None) is not None:
                 self.write_seed(seed)
 
+    def forget(self, seed: str) -> None:
+        """Remove the records file of a seed and what the manifest says about its runs."""
+        with self.locks.write(seed), FileLock(self.locks.folder / 'manifest.lock', 'the manifest'):
+            self._records.pop(seed, None)
+            self._read.pop(seed, None)
+            self.seed_path(seed).unlink(missing_ok=True)
+            if self.manifest_path.is_file():
+                self.manifest = self._read_json(self.manifest_path)
+            self.manifest.setdefault('runs', {}).pop(seed, None)
+            self.write_manifest()
+
     def write_seed(self, seed: str) -> None:
         """Write one seed file from memory (by name, for stable diffs)."""
         records = self._records.get(seed, {})

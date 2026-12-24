@@ -33,7 +33,8 @@ def work(tmp_path):
     """Return the workspace and its helpers."""
     downloads, root = tmp_path / 'down', tmp_path / 'root'
     root.mkdir()
-    self = SimpleNamespace(settings={}, root=root, downloads=downloads, source=Source('', namer), more={}, stop=None)
+    self = SimpleNamespace(settings={}, root=root, downloads=downloads, source=Source('', namer), more={}, stop=None,
+                           mias=None)
     self.store = Store(tmp_path / 'store')
 
     def dats(seed='x', **files):
@@ -51,7 +52,7 @@ def work(tmp_path):
 
     def workspace():
         settings = {section: MappingProxyType(values) for section, values in self.settings.items()}
-        return Workspace(Settings(MappingProxyType(settings)), Store(self.store.root), downloads, root)
+        return Workspace(Settings(MappingProxyType(settings)), Store(self.store.root), downloads, root, mias=self.mias)
 
     def run(seed='x', **options):
         report = process_seed(definition(seed), workspace(), **options)

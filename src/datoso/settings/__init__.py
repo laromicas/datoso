@@ -38,6 +38,7 @@ NEW_KEYS: dict[str, dict[str, str]] = {  # 2.0 keys not in the package datoso.in
                 'VanishedAfterDays': '7', 'ReleaseMode': 'dated',
                 'ReleaseFolder': 'release', 'AlwaysDiscs': 'false', 'HookAfterFetch': '', 'HookAfterProcess': ''},
     'PREFIXES': {'Pinball': 'Pinball'},
+    'UPDATE_URLS': {'SystemsUrl': 'https://laromicas.github.io/data/v2/systems.json'},
     'DOWNLOAD': {'BackupMode': '', 'KeepBackups': '0', 'Retries': '3', 'Timeout': '60'},
 }
 
