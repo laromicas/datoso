@@ -1,0 +1,127 @@
+"""One use of the command line: its global flags, its settings and its application."""
+from __future__ import annotations
+
+import logging
+import signal
+import sys
+from dataclasses import dataclass, field
+from functools import cached_property
+from typing import TYPE_CHECKING, Any
+
+import typer
+from rich.console import Console
+
+from datoso.api import Datoso, MoveQuestion, events
+from datoso.cli.output import Reporter, logger, set_up_logging
+from datoso.settings import Settings, load_settings
+from datoso.settings.paths import Paths
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import FrameType
+
+LISTED = 20
+
+
+@dataclass
+class Session:
+    """The global flags, given before or after the command."""
+
+    verbose: bool = False
+    quiet: bool = False
+    no_color: bool = False
+    logging: bool = False
+    debug: bool = False
+    values: dict[tuple[str, str], str] = field(default_factory=dict)  # settings that the flags give
+    stopped: bool = False
+
+    def add(self, flags: dict[str, bool]) -> None:
+        """Turn on the flags that were given."""
+        for name, value in flags.items():
+            if value:
+                setattr(self, name, True)
+
+    @cached_property
+    def out(self) -> Console:
+        """Standard output: what the command gives."""
+        return Console(no_color=self.no_color or None, highlight=False)
+
+    @cached_property
+    def err(self) -> Console:
+        """Standard error: what the command says."""
+        return Console(stderr=True, no_color=self.no_color or None, highlight=False)
+
+    @cached_property
+    def settings(self) -> Settings:
+        """The settings with the flags on top; the log starts here."""
+        for name in ('verbose', 'quiet', 'debug'):
+            if getattr(self, name):
+                self.values['COMMAND', name.capitalize()] = 'true'
+        settings = load_settings(cli=self.values)
+        level = logging.WARNING if settings.boolean('COMMAND', 'Quiet') else logging.INFO
+        if settings.boolean('COMMAND', 'Verbose'):
+            level = logging.DEBUG
+        file = Paths(settings).log if self.logging or settings.boolean('LOG', 'Logging') else None
+        set_up_logging(self.err, level, file, (settings.get('LOG', 'LogLevel') or 'DEBUG').upper(),
+                       tracebacks=settings.boolean('COMMAND', 'Debug'))
+        for warning in settings.warnings:
+            logger.warning('%s', warning)
+        return settings
+
+    @cached_property
+    def app(self) -> Datoso:
+        """The application, with its events on the console."""
+        app = Datoso(self.settings)
+        for error in app.plugin_errors:
+            logger.warning('%s', error)
+        quiet = self.settings.boolean('COMMAND', 'Quiet')
+        Reporter(app, self.err, bars=self.err.is_terminal and not quiet)
+        app.on(events.PlanReady, self._catch_stop)
+        app.on(events.RunFinished, lambda _event: signal.signal(signal.SIGINT, signal.default_int_handler))
+        return app
+
+    # ------------------------------------------------------------------ Ctrl-C
+
+    def _catch_stop(self, event: events.PlanReady) -> None:
+        """While DATs are written, the first Ctrl-C stops after the current one, the second at once."""
+        if event.only_plan:
+            return
+
+        def stop(_number: int, _frame: FrameType | None) -> None:
+            self.stopped = True
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+            logger.warning('Stopping after this DAT (Ctrl-C again: at once)')
+        signal.signal(signal.SIGINT, stop)
+
+    # ------------------------------------------------------------------ questions
+
+    @property
+    def terminal(self) -> bool:
+        """Whether a person can answer."""
+        return sys.stdin.isatty() and sys.stderr.isatty()
+
+    def confirm(self, question: str, *, yes: bool = False, default: bool = False) -> bool:
+        """Ask; ``yes`` answers it. Without a terminal and without ``yes``, it is a usage error."""
+        if yes:
+            return True
+        if not self.terminal:
+            msg = f'"{question}" needs an answer: use --yes'
+            raise typer.BadParameter(msg)
+        return typer.confirm(question, default=default, err=True)
+
+    @property
+    def ask(self) -> Callable[[MoveQuestion], Any] | None:
+        """Answer the questions of the API (``None``: nobody can)."""
+        return self._ask if self.terminal else None
+
+    def _ask(self, question: MoveQuestion) -> bool:
+        self.show_list([f'{key}: {old} → {new}' for key, old, new in question.moves])
+        return typer.confirm(f'Move {len(question.moves)} DATs now?', default=True, err=True)
+
+    def show_list(self, lines: list[str]) -> None:
+        """Show some lines, and how many more there are (``-v`` shows all)."""
+        limit = len(lines) if self.verbose else LISTED
+        for line in lines[:limit]:
+            self.err.print(f'  {line}', markup=False, soft_wrap=True)
+        if len(lines) > limit:
+            self.err.print(f'  … and {len(lines) - limit} more (-v shows all)')

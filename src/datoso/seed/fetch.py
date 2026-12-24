@@ -22,6 +22,10 @@ class FetchContext(Protocol):
     log: logging.Logger
     work: Path  # a temporary folder, removed after the fetch
 
+    @property
+    def workers(self) -> int:
+        """How many downloads at the same time (``[DOWNLOAD] Workers``, global or of the seed)."""
+
     def read(self, url: str) -> bytes:
         """Return a page or an API answer (it is not part of the download). Raises ``DownloadError``."""
 

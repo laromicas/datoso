@@ -8,14 +8,12 @@ datoso.config``, ``./.datosorc``, environment variables, then CLI values. Sectio
 - A key a core section does not know gives a warning with the closest known key.
 - A seed section may set any ``[PROCESS]`` or ``[DOWNLOAD]`` key; for that seed it wins.
 - Path keys are given back ``~``-expanded and absolute.
-
-The pre-2.0 ``datoso.configuration.config`` stays until the rewrite is done (O13 point 7).
+- ``Settings.warnings`` has what is wrong; the caller shows it.
 """
 from __future__ import annotations
 
 import configparser
 import difflib
-import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,19 +26,9 @@ from datoso.checker import as_bool, as_int, as_path
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
-logger = logging.getLogger(__name__)
-
 ENV_PREFIX = 'DATOSO_'
 SEED_OVERRIDABLE = ('PROCESS', 'DOWNLOAD')  # sections whose keys a seed section may set
 FREE_SECTIONS = ('PREFIXES', 'UPDATE_URLS')  # any key is valid there
-NEW_KEYS: dict[str, dict[str, str]] = {  # 2.0 keys not in the package datoso.ini yet, with their defaults
-    'PROCESS': {'RenameMode': 'confirm', 'RenameMinMatch': '90', 'OlderPolicy': '', 'VanishedAfter': '3',
-                'VanishedAfterDays': '7', 'ReleaseMode': 'dated',
-                'ReleaseFolder': 'release', 'AlwaysDiscs': 'false', 'HookAfterFetch': '', 'HookAfterProcess': ''},
-    'PREFIXES': {'Pinball': 'Pinball'},
-    'UPDATE_URLS': {'SystemsUrl': 'https://laromicas.github.io/data/v2/systems.json'},
-    'DOWNLOAD': {'BackupMode': '', 'KeepBackups': '0', 'Retries': '3', 'Timeout': '60'},
-}
 
 
 def config_files() -> list[Path]:
@@ -167,11 +155,6 @@ def load_settings(
     files = list(config_files() if files is None else files)
     sections = _read_files(files)
     known = {section: dict(keys) for section, keys in _read_files(files[:1]).items()}  # the package defaults
-    for section, keys in NEW_KEYS.items():
-        for key, value in keys.items():
-            known.setdefault(section, {}).setdefault(key, value)
-            if not any(existing.lower() == key.lower() for existing in sections.get(section, {})):
-                _set(sections, section, key, value)
     warnings = _unknown_keys(sections, known)
     found, env_warnings = _from_environment(os.environ if environ is None else environ, known)
     for section, key, value in found:
@@ -179,7 +162,5 @@ def load_settings(
     for (section, key), value in (cli or {}).items():
         _set(sections, section, key, value)
     warnings += env_warnings
-    for warning in warnings:
-        logger.warning(warning)
     frozen = MappingProxyType({name: MappingProxyType(dict(values)) for name, values in sections.items()})
     return Settings(frozen, tuple(warnings), base or Path.cwd())

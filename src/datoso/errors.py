@@ -21,9 +21,7 @@ class SeedProcessError(SeedError):
 
 
 def report(exc: BaseException, context: str) -> None:
-    """Log an error: a SeedError as its message, anything else also with its traceback (-v and the log file)."""
-    if isinstance(exc, SeedError):
-        logger.error('%s: %s', context, exc)
-        return
-    logger.error('%s: %s: %s', context, type(exc).__name__, exc)
+    """Log an error: its message, and its traceback for ``-v``, ``--debug`` and the log file."""
+    kind = '' if isinstance(exc, SeedError) else f'{type(exc).__name__}: '
+    logger.error('%s: %s%s', context, kind, exc)
     logger.debug('Traceback:', exc_info=exc)

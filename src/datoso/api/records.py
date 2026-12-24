@@ -153,7 +153,7 @@ class Records:
         placed = {record.status, new.status} == {'enabled'} and bool(record.placement.file)
         same_merge = (bool(settings.automerge), settings.parent) == (bool(record.settings.automerge),
                                                                     record.settings.parent)
-        moves = placed and new.target != record.target and new.target != record.placement
+        moves = placed and new.target not in (record.target, record.placement)
         return _Edit(record, new, placed and not same_merge, moves)
 
     def _check(self, edits: list[_Edit]) -> None:

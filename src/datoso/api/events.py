@@ -6,6 +6,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from datoso.domain.plan import Action
 from datoso.pipeline import DatResult
 
 if TYPE_CHECKING:
@@ -127,5 +128,7 @@ class Events:
             listener(event)
 
 
-__all__ = ['ChildrenMarked', 'DatResult', 'Events', 'Exported', 'FetchFinished', 'Migrated', 'PlanReady', 'Progress',
-           'RunFinished', 'RunStarted', 'Warned']
+__all__ = [
+    'Action', 'ChildrenMarked', 'DatResult', 'Events', 'Exported', 'FetchFinished', 'Migrated', 'PlanReady', 'Progress',
+    'RunFinished', 'RunStarted', 'Warned',
+]

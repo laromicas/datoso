@@ -5,12 +5,12 @@ services:
       - /datoso:/datoso      # database, log and an optional .datosorc
       - /datRoot:/datRoot    # the DatRoot datoso fills
       - /download:/download  # downloaded DATs
-    # Any setting as SECTION.OPTION with the option in upper case (see datoso.ini)
+    # Any setting as DATOSO_SECTION__OPTION (see datoso.ini)
     environment:
-      PATHS.DATOSOPATH: "/datoso"
-      PATHS.DATPATH: "/datRoot"
-      PATHS.DOWNLOADPATH: "/download"
-      DOWNLOAD.PREFFERDOWNLOADUTILITY: "wget"
-      IMPORT.IGNOREREGEX: ".*(?:MAME|FruitMachines|Fruit Machine|TeknoParrotGames|PleasureDome|fixDat).*"
-      LOG.LOGGING: "true"
-      LOG.LOGLEVEL: "INFO"
+      DATOSO_PATHS__DATOSOPATH: "/datoso"
+      DATOSO_PATHS__DATPATH: "/datRoot"
+      DATOSO_PATHS__DOWNLOADPATH: "/download"
+      DATOSO_DOWNLOAD__PREFFERDOWNLOADUTILITY: "wget"
+      DATOSO_IMPORT__IGNOREREGEX: ".*(?:MAME|FruitMachines|Fruit Machine|TeknoParrotGames|PleasureDome|fixDat).*"
+      DATOSO_LOG__LOGGING: "true"
+      DATOSO_LOG__LOGLEVEL: "INFO"

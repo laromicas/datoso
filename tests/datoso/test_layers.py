@@ -32,3 +32,11 @@ def test_no_io_in_the_domain_and_the_seed_api(path):
         assert module.split('.')[0] not in IO_MODULES, f'{path.name} imports {module}'
         if module.startswith('datoso'):
             assert module.startswith(ALLOWED), f'{path.name} imports {module}'
+
+
+@pytest.mark.parametrize('path', sorted((ROOT / 'cli').glob('*.py')), ids=lambda path: path.name)
+def test_the_cli_only_uses_the_api(path):
+    allowed = ('datoso', 'datoso.api', 'datoso.cli', 'datoso.errors', 'datoso.settings')
+    for module in runtime_imports(path):
+        if module.split('.')[0] == 'datoso':
+            assert module == 'datoso' or module.startswith(allowed[1:]), f'{path.name} imports {module}'

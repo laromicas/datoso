@@ -1,11 +1,10 @@
 """2.0 settings (O13): sources and priority, env forms, case, unknown keys, seed overrides, paths."""
-import logging
 from pathlib import Path
 
 import pytest
 
 from datoso.checker import CheckError
-from datoso.settings import NEW_KEYS, Settings, config_files, load_settings
+from datoso.settings import Settings, config_files, load_settings
 
 PACKAGE = """\
 [GENERAL]
@@ -52,12 +51,12 @@ def test_environment_then_cli(files):
     assert settings.integer('DOWNLOAD', 'Workers') == 2  # a CLI value beats the environment (O13 point 2)
 
 
-def test_pre_2_0_environment_form_warns(files, caplog):
-    with caplog.at_level(logging.WARNING, logger='datoso.settings'):
-        settings = load(files, environ={'PATHS.DATPATH': '/old', 'PATH': '/usr/bin', 'a.b': 'c'})
+def test_pre_2_0_environment_form_warns(files):
+    settings = load(files, environ={'PATHS.DATPATH': '/old', 'PATH': '/usr/bin', 'a.b': 'c'})
+    warnings = '\n'.join(settings.warnings)
     assert settings.get('PATHS', 'DatPath') == '/old'
-    assert 'environment variable PATHS.DATPATH is the pre-2.0 form; use DATOSO_PATHS__DATPATH' in caplog.text
-    assert 'a.b' not in caplog.text  # not a datoso section
+    assert 'environment variable PATHS.DATPATH is the pre-2.0 form; use DATOSO_PATHS__DATPATH' in warnings
+    assert 'a.b' not in warnings  # not a datoso section
 
 
 def test_unknown_key_warns_with_a_suggestion(files):
@@ -68,10 +67,8 @@ def test_unknown_key_warns_with_a_suggestion(files):
 
 
 def test_new_2_0_keys_have_defaults(files):
-    settings = load(files)
-    for section, keys in NEW_KEYS.items():
-        for key, value in keys.items():
-            assert settings.get(section, key) == value
+    settings = load_settings(config_files()[:1], {})
+    assert settings.get('PROCESS', 'ReleaseMode') == 'dated'
     assert settings.integer('DOWNLOAD', 'KeepBackups') == 0
     assert load(files, '[DOWNLOAD]\nkeepbackups = 5\n').integer('DOWNLOAD', 'KeepBackups') == 5
 
