@@ -1,4 +1,4 @@
-release 2.0.0b3 (not released yet)
+release 2.0.0b3
 - The core is new: a fetch goes to a staging folder and replaces the download only when it is good; the process plans
   first and then writes; a DAT is changed byte by byte, so what datoso does not change stays the same
 - The database is plain json, one file per seed. The first command migrates the one of 1.x and keeps it as
@@ -12,8 +12,9 @@ release 2.0.0b3 (not released yet)
 - Changed: --fetch alone also shows what --process will do; after a failed fetch nothing is processed; exit codes 0 to 4;
   the fields of dat have their full name (settings.status); deduper does not change seed:name in place; an option of
   a seed is a setting for that run
-- Removed: --actions, dat --mark-mias, dat --interactive (datoso dat opens the browser if datoso_plugin_browser is installed), doctor --repair, the modules of 1.x
-  (datoso.actions, commands, configuration, database, helpers, mias, repositories, seeds)
+- The full-screen browser of datoso dat is a package of its own: pip install datoso_plugin_browser
+- Removed: --actions, dat --mark-mias, dat --interactive, doctor --repair, the modules of 1.x (datoso.actions,
+  commands, configuration, database, helpers, mias, repositories, seeds)
 - Seeds and plugins are found by the entry points datoso.seeds and datoso.plugins; a seed is one SeedDefinition
 
 release 1.4.1
