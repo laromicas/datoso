@@ -70,119 +70,83 @@ pip install datoso_seed_nointro
 ## Usage
 
 ``` bash
-# Show help
+# Help: works on every command, and lists the installed seeds
 $ datoso --help
 
-usage: datoso [-h] [-v] {config,doctor,dat,seed,import,deduper,all} ...
+# Download and organize
+$ datoso {<seed> | all} {--fetch | --process | --dry-run} [--filter TEXT]
+# Examples:
+$ datoso redump --fetch                    # Download the DATs of redump, and show what --process will do
+$ datoso redump --process --filter IBM     # Put the downloaded DATs with IBM in their path in the DatRoot
+$ datoso redump -f -p                      # Both. If the fetch fails, nothing is processed (--process-anyway does it)
+$ datoso all -f -p --exclude nointro       # Every installed seed but nointro (--only: only these)
+$ datoso redump --process --overwrite      # Build every DAT again
+$ datoso redump --process --allow-older    # Also take a DAT that is older than the one in the DatRoot
 
-Update dats from different sources.
+# The backups of the downloads
+$ datoso redump --restore-backup 2026-12-01           # Put the download of a day back (--lower / --upper: the nearest day)
+$ datoso redump --backup-export 2026-12-01 dats.zip   # One zip with the download of a day
+$ datoso redump --fetch --redownload                  # Download again what the backup already has
 
-positional arguments:
-  {config,doctor,dat,seed,import,deduper,base,fbneo,nointro,pleasuredome,private,redump,translatedenglish,all}
-                        sub-command help
-    config              Show configuration
-    doctor              Doctor installed seeds
-    dat                 Changes configuration in current dats
-    seed                Seed admin commands
-    import              Import dats from existing romvault
-    deduper             Deduplicate dats, removes duplicates from input dat existing in parent dat
-    all                 Update seed all
+# Seeds
+$ datoso seed installed
+$ datoso seed details <seed>
+$ datoso seed forget <seed> [--remove-files]   # Remove its records (and its DATs from the DatRoot)
 
-options:
-  -h, --help            show this help message and exit
-  -v, --version         show version
+# Show DATs: a table, json or csv
+$ datoso dat                                   # Every DAT (seed, name, status; --details or --fields for more)
+$ datoso dat -d "game boy"                     # A part of the name
+$ datoso dat -d "redump:Sony - PlayStation" --details
+$ datoso dat -f 'seed=nointro;name~=game boy'  # A filter: <field><operator><value>;… (=, !=, ~=); all must match
+$ datoso dat -f 'seed=redump' -o json          # Every field, or only --fields a,b
+$ datoso dat -d "game boy" -on                 # Only print seed:name
 
+# Edit DATs: one with -d seed:name, or several with -f (datoso shows the list and asks; --yes answers)
+$ datoso dat -d <seed>:<name> --set settings.status=disabled       # It leaves the DatRoot at the next --process
+$ datoso dat -d <seed>:<name> --set settings.path=Consoles/Mine    # Your folder; --move moves it now, --no-move later
+$ datoso dat -d <seed>:<name> --set settings.automerge=true --follow-up now
+$ datoso dat -d <seed>:<name> --set settings.parent=<a> --set settings.parent=<b> --follow-up next
+$ datoso dat -d <seed>:<name> --unset settings.parent
+$ datoso dat -f 'seed=tdc' --delete                                # Remove the records; the DATs stay
 
-
-# Seed commands
-$ datoso seed [installed,details]
-
-# Seed commands
-$ datoso {<seed> | all} {--fetch | --process} [--filter FILTER] [-a ACTION,...]
-#e.g.
-$ datoso redump --fetch                    # Downloads all dats from redump
-$ datoso redump --process --filter IBM     # Process all dats downloaded in the step before that has IBM in its name
-
-# Dat management (on a terminal these open the browser, see "Browsing dats"; piped or with --no-interactive,
-# --output, --fields or --only-names they print)
-$ datoso dat                               # Browse and edit all dats
-$ datoso dat -f 'seed=nointro'             # Browse, starting with a filter (-d <name> too; -d seed:name highlights it)
-$ datoso dat -d <seed>:<dat_name> --details  # Open that dat's edit form directly
-$ datoso dat -a --no-interactive           # Print a table (seed, name, status; --details or --fields for more)
-$ datoso dat -f 'seed=redump' -o json      # Print as json or csv: every stored field (or only --fields)
-$ datoso dat -d <dat_name>                 # Finds a dat by partial name (cannot set/modify properties)
-$ datoso dat -d <seed>:<dat_name>          # Finds a dat by partial name in a seed (can set/modify properties)
-$ datoso dat -d <dat_name> --fields <field1>,<field2>     # Shows only the fields specified (or repeat --fields)
-$ datoso dat -d <seed>:<dat_name> --fields <field1>,<field2>  # Shows only the fields specified
-$ datoso dat -d <dat_name> -on             # Finds a dat by partial name in a seed and shows the full name (for setting properties)
-$ datoso dat -f 'seed=nointro;name~=game boy'  # Finds dats by filter: <field><op><value> joined by ';' (all must match)
-                                           # = equals, != not equals, ~= regex (case-insensitive), values compared as text
-$ datoso dat -d <seed>:<dat_name> --set <property>=<value>   # Sets a property of a dat (repeat --set for several)
-$ datoso dat -d <seed>:<dat_name> --set parent=<a> --set parent=<b>  # Several parents; --set parent[1]=<c> changes one
-$ datoso dat -d <seed>:<dat_name> --unset <property>         # Unsets a property of a dat
-$ datoso dat -d <seed>:<dat_name> --mark-mias                # Marks the MIA roms of a dat (see below)
-
-
-# Doctor
-$ datoso doctor [seed]        # Validates if all requirements for all seeds are OK
-
-# Deduper
-$ datoso deduper -i <input_dat> -p <parent_dat> [-o <output_dat>]   # If output dat is not especified, input dat will be overwritten (repeat -p for several parents).
-$ datoso deduper -i <input_dat> -p <parent_dat> --crc-only          # Also remove roms matching the parent only by CRC32 + size
-
-global options (before or after any command):
-   -h, --help            show the help message and exit, works on every command
-   -v, --verbose         verbose output
-   -q, --quiet           quiet output
-   --no-color            disable colors
-   --logging             also log to the log file
-   --version             show the version
-   --install-completion  install shell completion (seed names, flags and choices)
-
-Options that take several values accept a comma list or a repeated flag: `-i a,b` or `-i a -i b`.
+# Other commands
+$ datoso import [--dry-run]                    # Make the records of the DATs that are already in the DatRoot
+$ datoso deduper -i <dat> -p <parent> [-o <output>]   # Remove the roms of the parent (repeat -p); --dry-run shows them
+$ datoso deduper -i <dat> -au                  # Remove its own repeated roms
+$ datoso doctor [<seed>] [--backups]           # Look for problems; nothing is changed
+$ datoso config [--path | --get A.b | --set A.b value | --rules-update | --mia-update]
+$ datoso migrate --dry-run                     # What the migration of a 1.x database will do
 ```
 
-## Browsing dats
+The flags `-v/--verbose`, `-q/--quiet`, `--no-color`, `--logging` (write the log file) and `--debug` (show where an error
+comes from) work before or after every command. `--install-completion` installs the shell completion.
 
-On a terminal, `datoso dat` opens a full-screen list of the dats in the database (`-f`/`-d` give the starting filter),
-unless you ask for an action (`--set`, `--unset`, `--delete`, `--mark-mias`) or printed output (`--no-interactive`,
-`--output table|json|csv`, `--fields`, `--only-names`). Piped or in a script it always prints.
+**Follow-up:** when `settings.automerge` or `settings.parent` change, the DAT must be built again: `--follow-up now` does
+it, `--follow-up next` leaves it for the next `--process`. A DAT that is in the DatRoot needs one of them.
 
-| Key | Action |
+**Ctrl-C** stops after the current DAT; a second one stops at once.
+
+| Exit code | Meaning |
 |---|---|
-| ↑ ↓ PgUp PgDn | Move; the panel below shows the selected dat's details |
-| `/` | Filter: plain text matches `seed:name`, or use the `--find` syntax (`status=disabled`, `seed=eggman;name~=parrot`); Enter or Esc goes back to the list |
-| `e` or Enter | Edit the selected dat (see below) |
-| `q` / Esc | Quit (Esc in the filter first goes back to the list) |
+| 0 | good |
+| 1 | a DAT, or a part of the fetch, failed; the others are done |
+| 2 | the fetch failed: the last download stays |
+| 3 | another datoso works on the seed (`--no-wait`, `--wait-timeout SECONDS`) |
+| 4 | wrong usage or settings |
 
-The list itself never changes anything. The edit form shows all the dat's fields, then the ones you can change:
-**status** (enabled/disabled; a disabled dat is removed from the DatRoot on the next `--process`), **automerge**
-(removes the dat's duplicate roms when it is processed), **parents** (one or more: `seed:name` of another dat, or a
-`.dat`/`.xml` file or dat folder) and **static path** (where the dat goes in the DatRoot when its seed sets no path).
+## Coming from datoso 1.x
 
-| Key (form) | Action |
-|---|---|
-| ↑ ↓ | Choose a field (changed ones are marked ●) |
-| ← → space | Change status / automerge |
-| Enter | Status / automerge: next value · static path: type it · parents: pick dats (type to filter, ↑ ↓, **space** checks, Enter saves the checked ones) |
-| `e` | Type the value (parents: `seed:name` or file/folder paths separated by `;`); Enter keeps it, Esc reverts |
-| Delete / Backspace | Clear the field |
-| `ctrl+s` | Save |
-| `ctrl+↓` / `ctrl+↑` (PgDn / PgUp) | Save, then edit the next / previous dat of the list |
-| Esc | Cancel (with unsaved changes, press it twice) |
-| ↓ to the last row, ← → , Enter | **Save** / **Cancel** (Cancel discards without asking) |
+The first command migrates the database, and says what it did. No DAT moves; `datoso migrate --dry-run` shows it before.
+If a record can not be migrated, nothing is written. The old database stays next to the new one: to go back, install
+datoso 1.4, rename `datoso.json.schema1.bak` to `datoso.json` and remove the folder `records/`.
 
-Saving writes the changed fields at once; a parent that doesn't exist keeps the form open with an error.
-
-Changing **automerge** or **parent** of a dat that was already processed asks what to do with its copy in the DatRoot
-before saving: turning them on can **dedupe it now**; turning them off (or changing the parent) needs the roms that were
-removed, so datoso looks for the original dat (the download, then the seed's backup zips, by the fingerprint it wrote in
-the deduped dat's header) and offers to **restore it now**. If the original isn't found, it warns and marks the dat to
-be copied again on the next `--process` (after a `--fetch`).
-
-That work runs in the background: the title bar shows `⏳ working: <dat>` until it is done (a notification says what
-changed). Quitting while it runs asks you to press `q` again; quitting stops it, but the dat is never left half
-written (it keeps its last complete state) and it is marked to be processed again on the next `--process`. It needs a terminal; in scripts use `datoso dat -d seed:name --set status=disabled`.
+- The fields have their full name: `status` → `settings.status`, `static_path` → `settings.path`, `parent` →
+  `settings.parent`, `automerge` → `settings.automerge`. The error of an old name says the new one.
+- `--set` and `--unset` of automerge or parents need `--follow-up now` or `--follow-up next`.
+- `datoso deduper` does not change a `seed:name` in place: use `settings.parent`, or `--output`.
+- `--actions` and `dat --mark-mias` do not exist any more, and `datoso dat` prints a table (the screen to browse and
+  edit comes back as a plugin).
+- Environment variables are `DATOSO_SECTION__OPTION` (`DATOSO_PATHS__DATPATH`). The old form still works, with a warning.
 
 ## Where datoso keeps its files
 
@@ -191,11 +155,11 @@ Datoso follows the XDG base directories; `datoso config -p` prints the actual lo
 | | Default | Setting to change it |
 |---|---|---|
 | config | `~/.config/datoso/datoso.config` (`$XDG_CONFIG_HOME`) | — |
-| database | `~/.local/share/datoso/datoso.json` (`$XDG_DATA_HOME`) | `PATHS.DatosoPath` |
+| database | `~/.local/share/datoso/`: `datoso.json` and `records/<seed>.json` (`$XDG_DATA_HOME`) | `PATHS.DatosoPath` |
 | log | `~/.local/state/datoso/datoso.log` (`$XDG_STATE_HOME`) | `PATHS.LogPath` |
 | downloads | `~/.local/share/datoso/dats` | `PATHS.DownloadPath` |
 
-Upgrading from datoso < 2.0: the old default locations (`~/.config/datoso/datoso.json`, `~/.datoso/dats`) keep working.
+The old default locations (`~/.config/datoso/datoso.json`, `~/.datoso/dats`) keep working.
 Move them to the new ones with `datoso config --migrate`.
 
 ## Missing in Action (MIA) roms
@@ -210,8 +174,7 @@ $ datoso config --set PROCESS.ProcessMissingInAction true
 $ datoso config --set PROCESS.MarkAllRomsInSet false   # mark only the MIA rom, not every rom of its set (default true)
 ```
 
-Marking reads the whole dat (normally only its header is read), so processing is slower with it enabled. Today the
-redump seed uses it. `datoso dat -d <seed>:<dat_name> --mark-mias` marks one dat on demand, whatever the setting.
+Marking reads the whole dat, so processing is slower with it enabled. Today the redump seed uses it.
 
 ## Developing a seed
 

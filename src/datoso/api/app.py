@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import shutil
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import requests
 
 from datoso.api.discovery import Plugin, Seeds, installed_plugins
+from datoso.api.doctor import Problem, examine
 from datoso.api.errors import DatosoError, QueryError, SeedLoadError
 from datoso.api.events import DatResult, Events, Migrated, RunFinished, Warned
 from datoso.api.records import Records
@@ -176,10 +178,11 @@ class Datoso:
         A DAT is a file, a folder, or ``seed:name``. Without ``output`` the file itself changes; a DAT of the
         DatRoot needs an ``output``, because its settings say how it is built.
         """
-        files, key = self._files(dat)
+        (files, key), parents = self._files(dat), tuple(parents)
         if key and output is None and not dry_run:
-            msg = (f'{key} is built from its settings: give an output, or change it with '
-                   f'settings.parent / settings.automerge')
+            change = ' '.join(f'--set settings.parent={one}' for one in parents) or '--set settings.automerge=true'
+            msg = (f'{key} is built from its settings, so the next run would undo this. To keep it: datoso dat '
+                   f'-d "{key}" {change} --follow-up now. To write another file: --output')
             raise QueryError(msg)
         if crc_only is None:
             crc_only = self.settings.boolean('PROCESS', 'DedupeCrcOnly')
@@ -217,6 +220,23 @@ class Datoso:
             msg = f'{dat} has no DAT files'
             raise QueryError(msg)
         return files, key
+
+    # ------------------------------------------------------------------ problems, places
+
+    def examine(self, seed: str | None = None, *, backups: bool = False) -> Iterator[Problem]:
+        """Yield what is wrong in the seeds, the records and the DatRoot (``backups``: read the kept files too)."""
+        return examine(self, seed, backups=backups)
+
+    def move_legacy(self) -> list[tuple[Path, Path]]:
+        """Move the files of the default places of 1.x to the XDG folders; return the moves."""
+        moves = self.paths.legacy_moves()
+        with Store(self.paths.store).locks.store(shared=False):
+            for old, new in moves:
+                new.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(old, new)
+        for name in ('store', 'work'):
+            self.__dict__.pop(name, None)
+        return moves
 
     # ------------------------------------------------------------------ reference files
 

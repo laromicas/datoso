@@ -201,7 +201,7 @@ def test_dedupe(work, placed, tmp_path):
     assert (tmp_path / 'out/one.dat').read_text() == dat_text('Child', 'ab')
     assert placed.dedupe('x:Child', ['x:Parent'], output=tmp_path / 'new.dat').removed == ['a']
     (tmp_path / 'empty').mkdir()
-    for args, error in ((('x:Child', ['x:Parent']), 'settings.parent'), ((str(child),), 'give a parent'),
+    for args, error in ((('x:Child', ['x:Parent']), '--set settings.parent=x:Parent --follow-up now'), ((str(child),), 'give a parent'),
                         ((str(tmp_path / 'empty'), ['x:Parent']), 'no DAT files')):
         with pytest.raises(QueryError, match=error):
             placed.dedupe(*args)

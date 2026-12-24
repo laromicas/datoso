@@ -70,3 +70,17 @@ class Paths:
         """Return the updated copy of a reference file, else the one in the package."""
         path = self.reference_target(name)
         return path if path.is_file() else ROOT_FOLDER / name
+
+    # ------------------------------------------------------------------ the default places of 1.x
+
+    def legacy_moves(self) -> list[tuple[Path, Path]]:
+        """Return the (old, new) moves that bring the default places of 1.x to the XDG ones."""
+        moves = []
+        old, new = _xdg('XDG_CONFIG_HOME', '~/.config'), _xdg('XDG_DATA_HOME', '~/.local/share')
+        if not self.settings.path('PATHS', 'DatosoPath') and self.store == old:
+            name = self.settings.get('PATHS', 'DatabaseFile') or 'datoso.json'
+            names = dict.fromkeys((name, 'datoso.json', 'records', 'datoso.json.schema1.bak', f'{name}.bak'))
+            moves += [(old / one, new / one) for one in names if (old / one).exists() and not (new / one).exists()]
+        if not self.settings.path('PATHS', 'DownloadPath') and self.downloads != new / 'dats':
+            moves.append((self.downloads, new / 'dats'))
+        return moves

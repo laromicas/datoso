@@ -1,3 +1,18 @@
+release 2.0.0b3 (not released yet)
+- The core is new: a fetch goes to a staging folder and replaces the download only when it is good; the process plans
+  first and then writes; a DAT is changed byte by byte, so what datoso does not change stays the same
+- The database is plain json, one file per seed. The first command migrates the one of 1.x and keeps it as
+  datoso.json.schema1.bak (datoso migrate --dry-run shows what it will do)
+- New: --dry-run, --allow-older, --process-anyway, --restore-backup, --backup-export, --redownload, --no-wait,
+  --wait-timeout, dat --follow-up, dat --move, edits of several DATs with dat --find, seed forget, migrate,
+  doctor --backups, exports (Export<Name>), hooks (HookAfterFetch, HookAfterProcess), AlwaysDiscs
+- Changed: --fetch alone also shows what --process will do; after a failed fetch nothing is processed; exit codes 0 to 4;
+  the fields of dat have their full name (settings.status); deduper does not change seed:name in place; an option of
+  a seed is a setting for that run
+- Removed: --actions, dat --mark-mias, dat --interactive (a plugin comes), doctor --repair, the modules of 1.x
+  (datoso.actions, commands, configuration, database, helpers, mias, repositories, seeds)
+- Seeds and plugins are found by the entry points datoso.seeds and datoso.plugins; a seed is one SeedDefinition
+
 release 1.4.1
 - Fixed: copying a file onto a folder puts it inside the folder again (1.4.0 failed, e.g. eggman's backup of its
   text files, so its fetch ended in an error and nothing was processed)

@@ -1,13 +1,9 @@
-"""Main entry point for datoso."""
-from datoso.commands.cli import app, initial_setup
-from datoso.database.seeds.dat_rules import detect_first_run
-
-__all__ = ['initial_setup', 'main']
+"""The program ``datoso``."""
+from datoso.cli import app
 
 
 def main() -> None:
-    """Execute the main function."""
-    detect_first_run()
+    """Run the command line."""
     app(prog_name='datoso')
 
 

@@ -1,0 +1,175 @@
+"""``datoso <seed>``, ``all`` and ``seed``."""
+import json
+import signal
+import zipfile
+from datetime import date
+
+import pytest
+
+from datoso.api import Datoso, Plugin, events
+from datoso.cli import session as session_module
+from datoso.errors import SeedFetchError
+from datoso.seed import SeedOption
+from datoso.store import Store
+from tests.datoso.cli.conftest import Point
+from tests.datoso.pipeline.conftest import dat_text
+
+
+def fetch(ctx):
+    """Bring one DAT, named by the settings."""
+    name = ctx.settings.get('Include') or 'One'
+    ctx.progress('page', 1, 2)
+    ctx.progress('page', 2, 2)
+    (ctx.folder() / 'one.dat').write_text(dat_text(name))
+
+
+def test_fetch_shows_the_plan_and_process_does_it(work, cli):
+    cli.changes['fetch'] = fetch
+    code, out, err = cli('x', '--fetch')
+    assert (code, out, 'Create' in err, 'plan only, 1 Create' in err) == (0, '', True, True)
+    assert work.tree() == {}
+    code, _, err = cli('x', '-p')
+    assert (code, list(work.tree()), 'One/one.dat' in err) == (0, ['One/one.dat'], True)
+    _, _, err = cli('x', '-p')
+    assert ('x:One' in err, '1 Unchanged' in err) == (False, True)
+    assert 'x:One' in cli('x', '-p', '-v')[2]
+    assert cli('x', '-p', '-q')[2] == ''
+    assert '1 Reprocess' in cli('x', '-p', '--overwrite')[2]
+
+
+def test_the_options_of_a_seed_change_its_settings(work, cli):
+    cli.changes['fetch'] = fetch
+    cli('x', '-f', '-p', '-i', 'a,b', '-dl', 'curl', '--visible')
+    assert list(work.tree()) == ['a,b/one.dat']
+    assert cli('x', '-f', '-i', 'c')[0] == 4
+    help_text = cli('x', '--help')[1]
+    assert 'comma list of: a, b' in help_text
+
+
+@pytest.mark.parametrize('args', [
+    ['x'], ['x', '--lower', '--upper', '--restore-backup', '2024-01-01'], ['x', '--proc'], ['no'], ['broken', '-f'],
+    ['seed', 'details', 'broken'], ['all'], ['all', '-f', '-o', 'no'], ['--wrong'],
+    ['seed', 'forget', 'x', '--yes'], ['log']])
+def test_wrong_usage_is_4(cli, args):
+    assert cli(*args)[0] == 4
+
+
+def test_exit_codes(work, cli):
+    def down(_ctx):
+        msg = 'the site is down'
+        raise SeedFetchError(msg)
+    work.dats(bad=dat_text('Bad', version='crash'))
+    code, _, err = cli('x', '-p')
+    assert (code, 'KeyError' in err) == (1, True)
+    cli.changes['fetch'] = down
+    code, _, err = cli('x', '-f')
+    assert (code, 'the site is down' in err, 'Traceback' in err) == (2, True, False)
+    assert 'in down' in cli('x', '-f', '--debug')[2]
+    with Store(work.store.root).locks.seed('x'):
+        code, _, err = cli('x', '-p', '--no-wait')
+    assert (code, 'in use' in err) == (3, True)
+    assert cli('x', '--restore-backup', '2020-01-01')[0] == 2
+
+
+def test_a_seed_with_a_flag_of_datoso(cli):
+    cli.changes['options'] = (SeedOption('-f', config='F'),)
+    code, _, err = cli('x', '-f')
+    assert (code, 'uses a flag of datoso: -f' in err) == (4, True)
+    assert '(broken)' in cli('--help')[1]
+
+
+def test_all(work, cli):
+    work.dats(one=dat_text('One'))
+    code, _, err = cli('all', '-p')
+    assert (code, list(work.tree()), 'Seeds with errors: broken' in err) == (1, ['One/one.dat'], True)
+    assert cli('all', '-p', '-e', 'broken')[0] == 0
+    assert cli('all', '--dry-run', '--only', 'x')[0] == 0
+    with Store(work.store.root).locks.seed('x'):
+        assert cli('all', '-p', '-o', 'x', '--no-wait')[0] == 3
+
+
+def test_ctrl_c_stops_after_the_dat(work, cli, monkeypatch):
+    work.dats(one=dat_text('One'), two=dat_text('Two'))
+    monkeypatch.setattr(session_module.Session, 'app', property(press_ctrl_c(session_module.Session.app)))
+    code, _, err = cli('all', '-p', '-o', 'x')
+    assert (code, len(work.tree()), 'stopped, 1 Create' in err) == (1, 1, True)
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+def press_ctrl_c(original):
+    """Return the application, with a Ctrl-C after its first DAT."""
+    def app(self):
+        found = original.func(self) if 'app' not in self.__dict__ else self.__dict__['app']
+        if 'app' not in self.__dict__:
+            self.__dict__['app'] = found
+            found.on(events.DatResult, lambda _event: signal.raise_signal(signal.SIGINT))
+        return found
+    return app
+
+
+def test_backups(work, cli, tmp_path):
+    cli.changes['fetch'] = fetch
+    cli('x', '-f')
+    today = date.today().isoformat()  # noqa: DTZ011 - the day of the user
+    (work.downloads / 'x/dats/one.dat').write_text('changed')
+    assert cli('x', '--restore-backup', today)[0] == 0
+    assert (work.downloads / 'x/dats/one.dat').read_text() == dat_text('One')
+    assert cli('x', '--backup-export', '2099-01-01', tmp_path / 'all.zip')[0] == 2
+    assert cli('x', '--backup-export', '2099-01-01', tmp_path / 'all.zip', '--lower')[0] == 0
+    with zipfile.ZipFile(tmp_path / 'all.zip') as archive:
+        assert archive.namelist() == ['one.dat']
+
+
+def test_seed_commands(work, placed):
+    out = placed('seed', 'installed')[1]
+    assert ('x ' in out, '(broken)' in out) == (True, True)
+    for args in (('seed', 'details', 'x'), ('x', '--details')):
+        assert 'Records:     3' in placed(*args)[1]
+    code, _, err = placed('seed', 'forget', 'x', '--remove-files')
+    assert (code, 'use --yes' in err, len(work.tree())) == (4, True, 3)
+    assert placed('seed', 'forget', 'x', '--remove-files', '-y')[0] == 0
+    assert work.tree() == {}
+
+
+def test_a_plugin_adds_a_command(cli):
+    import typer  # noqa: PLC0415
+    sub = typer.Typer()
+
+    @sub.command()
+    def hello() -> None:
+        print('hello')
+    cli.points['datoso.plugins'] = [Point('p', Plugin('p', commands=sub)), Point('odd', 1)]
+    assert cli('p')[1] == 'hello\n'
+    assert 'the plugin odd' in cli('dat')[2]
+
+
+def test_the_first_command_migrates(work, cli):
+    (work.root / 'One').mkdir()
+    (work.root / 'One/one.dat').write_text(dat_text('One'))
+    work.store.root.mkdir()
+    database = work.store.root / 'datoso.json'
+    row = {'seed': 'x', 'name': 'One', 'new_file': str(work.root / 'One/one.dat')}
+
+    def write(*rows):
+        database.write_text(json.dumps({'dats': {str(number): one for number, one in enumerate(rows)}}))
+    write(row, {**row, 'name': 'Two', 'status': 'odd', 'new_file': str(work.root / 'One/one.dat')})
+    code, _, err = cli('dat', '-on')
+    assert (code, 'can not be migrated' in err, 'x:Two' in err) == (1, True, True)
+    assert cli('migrate', '--dry-run')[0] == 1
+    write(row)
+    assert cli('migrate', '--dry-run')[0] == 0
+    assert not (work.store.root / 'records').exists()
+    code, out, err = cli('dat', '-on')
+    assert (code, out, 'To go back' in err) == (0, 'x:One\n', True)
+    assert 'no database' in cli('migrate')[2]
+
+
+def test_migrate_does_it(work, cli):
+    (work.root / 'One').mkdir()
+    (work.root / 'One/one.dat').write_text(dat_text('One'))
+    work.store.root.mkdir()
+    (work.store.root / 'datoso.json').write_text(json.dumps({'dats': {'1': {
+        'seed': 'x', 'name': 'One', 'new_file': str(work.root / 'One/one.dat'), 'automerge': True}}}))
+    code, _, err = cli('migrate')
+    assert (code, 'built again' in err) == (0, True)
+    assert Datoso(seeds=None).records.get('x:One').settings.automerge
