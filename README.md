@@ -97,6 +97,7 @@ $ datoso seed forget <seed> [--remove-files]   # Remove its records (and its DAT
 
 # Show DATs: a table, json or csv
 $ datoso dat                                   # Every DAT (seed, name, status; --details or --fields for more)
+$ pip install datoso_plugin_browser           # Then datoso dat opens a full-screen browser and editor
 $ datoso dat -d "game boy"                     # A part of the name
 $ datoso dat -d "redump:Sony - PlayStation" --details
 $ datoso dat -f 'seed=nointro;name~=game boy'  # A filter: <field><operator><value>;… (=, !=, ~=); all must match
