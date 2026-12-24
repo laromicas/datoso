@@ -32,28 +32,28 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 all = [
-    "datoso-seed-eggman>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-enhanced>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-fbneo>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-lostlevel>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-nointro>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-pleasuredome>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-redump>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-tdc>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-translatedenglish>=2.0.0b2,<2.0.0b3",
-    "datoso-seed-vpinmame>=2.0.0b2,<2.0.0b3",
+    "datoso-seed-eggman>=2.0.0b3,<3",
+    "datoso-seed-enhanced>=2.0.0b3,<3",
+    "datoso-seed-fbneo>=2.0.0b3,<3",
+    "datoso-seed-lostlevel>=2.0.0b3,<3",
+    "datoso-seed-nointro>=2.0.0b3,<3",
+    "datoso-seed-pleasuredome>=2.0.0b3,<3",
+    "datoso-seed-redump>=2.0.0b3,<3",
+    "datoso-seed-tdc>=2.0.0b3,<3",
+    "datoso-seed-translatedenglish>=2.0.0b3,<3",
+    "datoso-seed-vpinmame>=2.0.0b3,<3",
     ]
-eggman = [ "datoso-seed-eggman>=2.0.0b2,<2.0.0b3" ]
-enhanced = [ "datoso-seed-enhanced>=2.0.0b2,<2.0.0b3" ]
-fbneo = [ "datoso-seed-fbneo>=2.0.0b2,<2.0.0b3" ]
-lostlevel = [ "datoso-seed-lostlevel>=2.0.0b2,<2.0.0b3" ]
-nointro = [ "datoso-seed-nointro>=2.0.0b2,<2.0.0b3" ]
-pleasuredome = [ "datoso-seed-pleasuredome>=2.0.0b2,<2.0.0b3" ]
-private = [ "datoso-seed-private>=2.0.0b2,<2.0.0b3" ]  # not in "all"
-redump = [ "datoso-seed-redump>=2.0.0b2,<2.0.0b3" ]
-tdc = [ "datoso-seed-tdc>=2.0.0b2,<2.0.0b3" ]
-translatedenglish = [ "datoso-seed-translatedenglish>=2.0.0b2,<2.0.0b3" ]
-vpinmame = [ "datoso-seed-vpinmame>=2.0.0b2,<2.0.0b3" ]
+eggman = [ "datoso-seed-eggman>=2.0.0b3,<3" ]
+enhanced = [ "datoso-seed-enhanced>=2.0.0b3,<3" ]
+fbneo = [ "datoso-seed-fbneo>=2.0.0b3,<3" ]
+lostlevel = [ "datoso-seed-lostlevel>=2.0.0b3,<3" ]
+nointro = [ "datoso-seed-nointro>=2.0.0b3,<3" ]
+pleasuredome = [ "datoso-seed-pleasuredome>=2.0.0b3,<3" ]
+private = [ "datoso-seed-private>=2.0.0b3,<3" ]  # not in "all"
+redump = [ "datoso-seed-redump>=2.0.0b3,<3" ]
+tdc = [ "datoso-seed-tdc>=2.0.0b3,<3" ]
+translatedenglish = [ "datoso-seed-translatedenglish>=2.0.0b3,<3" ]
+vpinmame = [ "datoso-seed-vpinmame>=2.0.0b3,<3" ]
 dev = [
     # code quality
     "ruff>=0.17.6",
