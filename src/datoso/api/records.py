@@ -40,6 +40,16 @@ class EditResult:
     done: Action | None = None  # what was done with its DAT now
     pending: bool = False  # the next run does the rest
     error: str = ''
+    conflict: bool = False  # not saved: the record changed since it was read (``Records.get`` gives the new one)
+
+
+@dataclass(frozen=True)
+class EditPreview:
+    """What an edit will need: nothing is saved yet."""
+
+    changed: tuple[str, ...] = ()  # seed:name
+    rebuild: tuple[str, ...] = ()  # the ones to build again: ``follow_up`` is needed
+    moves: tuple[tuple[str, str, str], ...] = ()  # seed:name, from, to
 
 
 @dataclass
@@ -122,19 +132,27 @@ class Records:
         change (``FollowUpNeededError``). ``move``: move the DATs whose place changes now; ``None`` asks, and with no
         ``ask`` the next run moves them. An error, or a record that changed since it was read, saves nothing of it.
         """
-        edits = [edit for record in records if (edit := self._edit(record, changes))]
-        self._check(edits)
-        if follow_up is None and (keys := [edit.new.key for edit in edits if edit.rebuild]):
-            raise FollowUpNeededError(keys)
-        moves = tuple((edit.new.key, _place(edit.old.placement), _place(edit.new.target)) for edit in edits
-                      if edit.move)
-        if moves and move is None:
-            move = bool(ask and ask(MoveQuestion(moves)))
+        edits, needs = self._plan(records, changes)
+        if follow_up is None and needs.rebuild:
+            raise FollowUpNeededError(list(needs.rebuild))
+        if needs.moves and move is None:
+            move = bool(ask and ask(MoveQuestion(needs.moves)))
         report = EditReport()
         for edit in edits:
             now = (edit.rebuild and follow_up == 'now') or (edit.move and move)
             report.results.append(self._now(edit, report, move=bool(move)) if now else self._save(edit))
         return report
+
+    def preview(self, records: Iterable[Record], changes: Changes) -> EditPreview:
+        """Check an edit (``QueryError``) and say what it needs; nothing is saved."""
+        return self._plan(records, changes)[1]
+
+    def _plan(self, records: Iterable[Record], changes: Changes) -> tuple[list[_Edit], EditPreview]:
+        edits = [edit for record in records if (edit := self._edit(record, changes))]
+        self._check(edits)
+        return edits, EditPreview(
+            tuple(edit.new.key for edit in edits), tuple(edit.new.key for edit in edits if edit.rebuild),
+            tuple((edit.new.key, _place(edit.old.placement), _place(edit.new.target)) for edit in edits if edit.move))
 
     def _edit(self, record: Record, changes: Changes) -> _Edit | None:
         values = checked(changes(record) if callable(changes) else changes)
@@ -180,7 +198,7 @@ class Records:
         try:
             self.app.store.save_if_unchanged(edit.new, edit.old)
         except (EditConflictError, LockedError) as exc:
-            return EditResult(edit.new.key, saved=False, error=str(exc))
+            return EditResult(edit.new.key, saved=False, error=str(exc), conflict=isinstance(exc, EditConflictError))
         return EditResult(edit.new.key, saved=True, pending=edit.rebuild or edit.move)
 
     def _now(self, edit: _Edit, report: EditReport, *, move: bool) -> EditResult:
@@ -195,7 +213,8 @@ class Records:
                 executor = Executor(planner, self.app.transforms)
                 result = executor.run(Item(new.seed, new.name, plan, old, after))
                 if result.action is Action.ERROR:
-                    return EditResult(new.key, saved=False, error=result.reason)
+                    return EditResult(new.key, saved=False, error=result.reason,
+                                      conflict=self.app.store.get(new.seed, new.name) != old)
                 report.marked += executor.mark_children()
                 if after.target != wanted:  # the move waits for the next run
                     saved = self.app.store.get(new.seed, new.name)

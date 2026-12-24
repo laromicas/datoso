@@ -236,3 +236,26 @@ def test_reference_files(monkeypatch, make, work):
 
 def test_field_names():
     assert check_field('naming.company') == 'naming.company'
+
+
+def test_a_preview_saves_nothing(work, placed):
+    record = placed.records.get('x:Child')
+    needs = placed.records.preview([record], {'settings.parent': ['x:Parent'], 'settings.path': 'Mine'})
+    assert (needs.changed, needs.rebuild) == (('x:Child',), ('x:Child',))
+    assert needs.moves == (('x:Child', 'Child/child.dat', 'Mine/child.dat'),)
+    assert placed.records.preview([record], {}).changed == ()
+    with pytest.raises(QueryError, match='no DAT x:Nobody'):
+        placed.records.preview([record], {'settings.parent': ['x:Nobody']})
+    assert work.store.load().get('x', 'Child').settings.parent == []
+
+
+@pytest.mark.parametrize('changes', [{'settings.automerge': True}, {'settings.status': 'disabled'}])
+def test_a_conflict_gives_the_new_record(work, placed, changes):
+    """The record of the disk is in memory after it."""
+    record = placed.records.get('x:Child')
+    work.change('x:Child', path='Theirs')
+    result = placed.records.set([record], changes, follow_up='now').results[0]
+    assert (result.saved, result.conflict) == (False, True)
+    current = placed.records.get('x:Child')
+    assert (current.settings.path, current.settings.automerge) == ('Theirs', None)
+    assert placed.records.set([current], changes, follow_up='next').results[0].saved

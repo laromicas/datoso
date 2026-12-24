@@ -2,13 +2,16 @@
 import csv
 import io
 import json
+import logging
 
 import pytest
 
 from datoso import __version__
-from datoso.api import Datoso
+from datoso.api import Datoso, Plugin, discovery
+from datoso.cli import session as session_module
 from datoso.fetch.kept import LIST
 from datoso.seed import Source
+from tests.datoso.cli.conftest import Point
 from tests.datoso.pipeline.conftest import dat_text, namer
 
 
@@ -183,3 +186,21 @@ def test_log(cli):
     cli('seed', 'installed', '--logging')
     cli('import', '--logging')
     assert 'INFO' in cli('log')[1]
+
+
+@pytest.mark.parametrize(('args', 'opened'), [
+    ((), ('', None)), (('-d', 'x:Top'), ('', 'x:Top')), (('-d', 'top'), ('top', None)),
+    (('-f', 'seed=x'), ('seed=x', None)), (('-o', 'table'), None), (('-on',), None)])
+def test_a_plugin_browses(placed, monkeypatch, args, opened):
+    """``datoso dat`` opens it on a terminal, if it prints nothing special."""
+    monkeypatch.setattr(session_module.Session, 'interactive', property(lambda _self: True))
+    assert ('pip install datoso_plugin_browser' in placed('dat', *args)[2]) is (opened is not None)
+    calls = []
+
+    def browse(app, text, key):
+        logging.getLogger('datoso').error('not shown')
+        calls.append((type(app), text, key))
+    placed.points[discovery.PLUGINS].append(Point('browser', Plugin('browser', browse=browse)))
+    code, out, err = placed('dat', *args)
+    assert (code, calls) == (0, [(Datoso, *opened)] if opened else [])
+    assert (bool(out), 'not shown' in err) == (opened is None, False)

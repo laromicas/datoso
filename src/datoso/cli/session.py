@@ -100,6 +100,11 @@ class Session:
         """Whether a person can answer."""
         return sys.stdin.isatty() and sys.stderr.isatty()
 
+    @property
+    def interactive(self) -> bool:
+        """Whether a person can also see a full-screen program."""
+        return self.terminal and sys.stdout.isatty()
+
     def confirm(self, question: str, *, yes: bool = False, default: bool = False) -> bool:
         """Ask; ``yes`` answers it. Without a terminal and without ``yes``, it is a usage error."""
         if yes:
