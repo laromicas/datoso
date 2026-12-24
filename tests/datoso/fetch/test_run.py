@@ -49,6 +49,7 @@ def test_a_good_fetch_replaces_the_download(site, run, tmp_path):
 
     def fetch(ctx):
         assert ctx.settings.get('site') == 'here'
+        assert ctx.workers == 10
         files = ctx.extract(ctx.download(archive), 'main', lambda name: name.endswith('.dat'), strip='repo-main/dats')
         assert [path.name for path in files] == ['a.dat', 'b.dat']
         ctx.download(single, into='extra')

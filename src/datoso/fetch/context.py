@@ -45,6 +45,11 @@ class Context:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    @property
+    def workers(self) -> int:
+        """See ``FetchContext.workers``."""
+        return max(1, self.settings.settings.integer('DOWNLOAD', 'Workers', 10, seed=self.settings.seed))
+
     def read(self, url: str) -> bytes:
         """See ``FetchContext.read``."""
         return self.downloader.read(url)
