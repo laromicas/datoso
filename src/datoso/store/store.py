@@ -239,13 +239,14 @@ class Store:
         """Save an edit only if the record on disk still equals ``original`` (decision 2d.2).
 
         The seed file is read again under the record's DAT lock and that seed's lock; if the record changed (by
-        another process, or by hand), ``EditConflictError`` says what is there now and nothing is written.
+        another process, or by hand), ``EditConflictError`` says what is there now (also in memory) and nothing is
+        written.
         """
         with self.locks.dats([(record.seed, record.name)], timeout=30), self.locks.seed(record.seed), \
                 self.locks.write(record.seed):
-            on_disk = self._read_seed(record.seed)
+            on_disk = self._records[record.seed] = self._read_seed(record.seed)
             current = on_disk.get(record.name)
             if (current.to_json() if current else None) != (original.to_json() if original else None):
                 raise EditConflictError(record, current)
-            self._records[record.seed] = on_disk | {record.name: record}
+            on_disk[record.name] = record
             self.write_seed(record.seed)

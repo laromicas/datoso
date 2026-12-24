@@ -12,7 +12,7 @@ release 2.0.0b3 (not released yet)
 - Changed: --fetch alone also shows what --process will do; after a failed fetch nothing is processed; exit codes 0 to 4;
   the fields of dat have their full name (settings.status); deduper does not change seed:name in place; an option of
   a seed is a setting for that run
-- Removed: --actions, dat --mark-mias, dat --interactive (a plugin comes), doctor --repair, the modules of 1.x
+- Removed: --actions, dat --mark-mias, dat --interactive (datoso dat opens the browser if datoso_plugin_browser is installed), doctor --repair, the modules of 1.x
   (datoso.actions, commands, configuration, database, helpers, mias, repositories, seeds)
 - Seeds and plugins are found by the entry points datoso.seeds and datoso.plugins; a seed is one SeedDefinition
 

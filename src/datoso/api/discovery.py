@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from pathlib import Path
 
+    from datoso.api.app import Datoso
     from datoso.api.runs import SeedRun
     from datoso.pipeline import DatResult
 
@@ -28,6 +29,8 @@ class Plugin:
     transform: Callable[[Path, str], None] | None = None  # change a built DAT file (path, seed:name) before the swap
     after_dat: Callable[[DatResult], None] | None = None
     after_run: Callable[[SeedRun], None] | None = None
+    # ``datoso dat`` on a terminal: the application, the filter, and the seed:name to open (or None)
+    browse: Callable[[Datoso, str, str | None], None] | None = None
 
 
 class Seeds:

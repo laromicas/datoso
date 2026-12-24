@@ -180,7 +180,7 @@ Marking reads the whole dat, so processing is slower with it enabled. Today the 
 
 ## Developing a seed
 
-Check [datoso_seed_base](https://github.com/laromicas/datoso_seed_base)
+Check [Writing a new seed](https://github.com/laromicas/datoso_dev/blob/master/docs/seeds/writing-a-seed.md)
 
 ## Posible Issues
 

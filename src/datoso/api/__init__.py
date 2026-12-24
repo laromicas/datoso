@@ -13,14 +13,14 @@ from datoso.api.errors import (
     StoreError,
 )
 from datoso.api.events import Action
-from datoso.api.records import EditReport, EditResult, MoveQuestion
+from datoso.api.records import EditPreview, EditReport, EditResult, MoveQuestion
 from datoso.api.runs import RunOptions, SeedRun
 from datoso.features.migration import Migration
 from datoso.pipeline.missing import RenameQuestion
 from datoso.store import Record
 
 __all__ = [
-    'Action', 'Datoso', 'DatosoError', 'EditConflictError', 'EditReport', 'EditResult', 'FollowUpNeededError',
-    'LockedError', 'Migration', 'MigrationError', 'MoveQuestion', 'Plugin', 'QueryError', 'Record',
-    'RenameQuestion', 'RunOptions', 'SeedLoadError', 'SeedRun', 'Seeds', 'SettingsError', 'StoreError',
+    'Action', 'Datoso', 'DatosoError', 'EditConflictError', 'EditPreview', 'EditReport', 'EditResult',
+    'FollowUpNeededError', 'LockedError', 'Migration', 'MigrationError', 'MoveQuestion', 'Plugin', 'QueryError',
+    'Record', 'RenameQuestion', 'RunOptions', 'SeedLoadError', 'SeedRun', 'Seeds', 'SettingsError', 'StoreError',
 ]

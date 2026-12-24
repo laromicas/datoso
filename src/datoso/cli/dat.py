@@ -16,7 +16,7 @@ from rich.table import Table
 from datoso.api import QueryError
 from datoso.api.query import FIELDS, changes_from, check_field, value_of
 from datoso.cli.options import comma_list, command, exclusive
-from datoso.cli.output import logger
+from datoso.cli.output import logger, silent_console
 from datoso.cli.session import Session  # noqa: TC001 - typer reads the annotations
 
 if TYPE_CHECKING:
@@ -77,7 +77,7 @@ def dat(  # noqa: PLR0913
     yes: Annotated[bool, typer.Option('-y', '--yes', help='Do not ask before an edit of several DATs',
                                       rich_help_panel='Edit')] = False,
 ) -> None:
-    """Show the DATs, or edit them."""
+    """Show the DATs, or edit them (with datoso_plugin_browser, on a terminal, in the browser)."""
     exclusive(dat_name=dat_name, find=find, all=all_)
     exclusive(set=set_ or unset, delete=delete)
     exclusive(fields=fields, only_names=only_names)
@@ -95,7 +95,23 @@ def dat(  # noqa: PLR0913
             edit(session, records, set_ or [], unset or [], follow_up=follow_up, move=move)
     else:
         names = [check_field(name) for name in comma_list(fields) or ()]
+        printed = bool(names or output or details or only_names)
+        if not printed and session.interactive and browse(session, dat_name, find):
+            return
         show(session, records, names, output, details=details, only_names=only_names)
+        if not printed and session.interactive:
+            logger.info('To browse and edit the DATs here: pip install datoso_plugin_browser')
+
+
+def browse(session: Session, name: str | None, find: str | None) -> bool:
+    """Open the browser of a plugin; return whether there is one."""
+    plugin = next((one for one in session.app.plugins if one.browse), None)
+    if plugin is None:
+        return False
+    key = name if name and ':' in name else None
+    with silent_console():
+        plugin.browse(session.app, find or ('' if key else name or ''), key)
+    return True
 
 
 def select(session: Session, name: str | None, find: str | None, *, edit: bool) -> list[Record]:

@@ -1,6 +1,7 @@
 """What the command line shows: events as log lines on stderr, progress bars, and tables on stdout."""
 from __future__ import annotations
 
+import contextlib
 import logging
 from typing import TYPE_CHECKING
 
@@ -10,6 +11,7 @@ from rich.text import Text
 from datoso.api import Action, events
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from rich.console import Console
@@ -62,6 +64,20 @@ def set_up_logging(console: Console, level: int, file: Path | None = None, file_
         handler.datoso = True  # type: ignore[attr-defined]
         root.addHandler(handler)
     root.setLevel(logging.DEBUG)
+
+
+@contextlib.contextmanager
+def silent_console() -> Iterator[None]:
+    """Show no log lines while a full-screen program runs (the log file still gets them)."""
+    handlers = [one for one in logging.getLogger().handlers if isinstance(one, ConsoleHandler)]
+    levels = [one.level for one in handlers]
+    try:
+        for one in handlers:
+            one.setLevel(logging.CRITICAL + 1)
+        yield
+    finally:
+        for one, level in zip(handlers, levels, strict=True):
+            one.setLevel(level)
 
 
 class Reporter:
