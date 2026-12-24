@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import typer
 from rich.console import Console
 
-from datoso.api import Datoso, MoveQuestion, events
+from datoso.api import Datoso, MoveQuestion, RenameQuestion, events
 from datoso.cli.output import Reporter, logger, set_up_logging
 from datoso.settings import Settings, load_settings
 from datoso.settings.paths import Paths
@@ -110,11 +110,15 @@ class Session:
         return typer.confirm(question, default=default, err=True)
 
     @property
-    def ask(self) -> Callable[[MoveQuestion], Any] | None:
+    def ask(self) -> Callable[[MoveQuestion | RenameQuestion], Any] | None:
         """Answer the questions of the API (``None``: nobody can)."""
         return self._ask if self.terminal else None
 
-    def _ask(self, question: MoveQuestion) -> bool:
+    def _ask(self, question: MoveQuestion | RenameQuestion) -> bool:
+        if isinstance(question, RenameQuestion):
+            text = (f'{question.new} is new and has {question.share:.0%} of the roms of {question.old}, which is not '
+                    'in the download any more. Is it the same DAT with a new name?')
+            return typer.confirm(text, default=question.certain, err=True)
         self.show_list([f'{key}: {old} → {new}' for key, old, new in question.moves])
         return typer.confirm(f'Move {len(question.moves)} DATs now?', default=True, err=True)
 

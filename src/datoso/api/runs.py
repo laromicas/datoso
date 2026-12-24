@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from datoso.api.events import (
     ChildrenMarked,
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
     from datoso.api.app import Datoso
     from datoso.fetch.download import FetchProgress
+    from datoso.pipeline.missing import RenameQuestion
     from datoso.seed import SeedDefinition
 
 
@@ -44,6 +45,7 @@ class RunOptions:
     process_anyway: bool = False  # also after a failed fetch
     wait: bool = True  # for the locks
     timeout: float | None = None  # seconds; None: no limit
+    ask: Callable[[RenameQuestion], Any] | None = None  # is this DAT the new name of that one?
 
 
 @dataclass(frozen=True)
@@ -131,7 +133,7 @@ class Runner:
         report = process_seed(
             self.definition, self.app.work, dat_filter=options.dat_filter, dry_run=dry_run,
             allow_older=options.allow_older, wait=options.wait, timeout=options.timeout, on_plan=on_plan,
-            on_result=on_result, stop=self.stop, transforms=self.app.transforms)
+            on_result=on_result, stop=self.stop, transforms=self.app.transforms, ask=options.ask)
         if report.marked:
             self.send(ChildrenMarked(self.seed, tuple(report.marked)))
         if not dry_run:

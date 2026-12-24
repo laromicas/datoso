@@ -6,6 +6,7 @@ from typer.testing import CliRunner
 
 from datoso.api import discovery
 from datoso.cli import app
+from datoso.cli import session as session_module
 from datoso.seed import SeedOption
 from tests.datoso.pipeline.conftest import dat_text, work  # noqa: F401 - a fixture
 
@@ -52,6 +53,12 @@ def cli(work, tmp_path, monkeypatch):  # noqa: F811
         return result.exit_code, result.stdout, result.stderr
     run.changes, run.points = changes, points
     return run
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    """Act as if a person is there."""
+    monkeypatch.setattr(session_module.Session, 'terminal', property(lambda _self: True))
 
 
 @pytest.fixture

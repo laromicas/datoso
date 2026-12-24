@@ -15,8 +15,10 @@ from datoso.api.discovery import Plugin, Seeds, installed_plugins
 from datoso.api.doctor import Problem, examine
 from datoso.api.errors import DatosoError, QueryError, SeedLoadError
 from datoso.api.events import DatResult, Events, Migrated, RunFinished, Warned
+from datoso.api.recalculate import Recalculation, recalculate
 from datoso.api.records import Records
 from datoso.api.runs import Runner, RunOptions, SeedRun
+from datoso.domain.plan import Action
 from datoso.features.importer import Imported, import_datroot
 from datoso.features.merge import Merge, Merged, edits_for, index_of
 from datoso.features.migration import Migration, migrate, needs_migration
@@ -36,6 +38,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from datoso.fetch.run import FetchResult
+    from datoso.pipeline import RunReport
 
 MIAS = 'mia.json'
 REFERENCES = {'systems': (SYSTEMS, 'SystemsUrl', list), 'mia': (MIAS, 'GoogleSheetMIAUrl', dict)}
@@ -127,6 +130,21 @@ class Datoso:
             raise SeedLoadError(msg)
         return [name for name in self.seeds.names() if name not in exclude and (not only or name in only)
                 and not (pattern and re.match(pattern, name))]
+
+    def recalculate(self, seeds: Iterable[str], *, apply: bool | None = None,
+                    ask: Callable[[Any], Any] | None = None) -> list[RunReport]:
+        """Move the DATs whose place changed with the systems sheet or the settings; the download is not needed.
+
+        ``apply=None`` asks; ``False``, or no ``ask``, only plans.
+        """
+        return recalculate(self, seeds, apply=apply, ask=ask)
+
+    def pending_moves(self) -> int:
+        """Return how many DATs of the installed seeds have another place now."""
+        if not Store(self.paths.store).exists():
+            return 0
+        work = Recalculation(self)
+        return sum(item.plan.action is Action.MOVE for seed in work.planners for item in work.items(seed))
 
     # ------------------------------------------------------------------ backups
 

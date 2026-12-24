@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from datoso.dats import detect_format
 from datoso.domain.owner import Owners
@@ -23,6 +23,7 @@ from datoso.store.records import Location, State
 
 if TYPE_CHECKING:
     from datoso.features.merge import RomIndex
+    from datoso.pipeline.missing import RenameQuestion
     from datoso.pipeline.planner import Item, Workspace
     from datoso.pipeline.sources import Files
     from datoso.seed.api import SeedDefinition
@@ -80,10 +81,12 @@ def process_seed(  # noqa: PLR0913
     allow_older: bool = False, wait: bool = True, timeout: float | None = None,
     on_plan: Callable[[list[DatResult]], None] | None = None, on_result: Callable[[DatResult], None] | None = None,
     stop: Callable[[], bool] = lambda: False, transforms: tuple[Transform, ...] = (),
+    ask: Callable[[RenameQuestion], Any] | None = None,
 ) -> RunReport:
     """Process the download of a seed; ``dry_run`` only plans. ``stop`` is asked before each DAT.
 
-    ``transforms`` change each built DAT file before it is placed (plugins).
+    ``transforms`` change each built DAT file before it is placed (plugins). ``ask`` answers the questions about new
+    names; a dry run asks nothing.
     """
     locks, report = work.store.locks, RunReport(definition.name, planned_only=dry_run)
 
@@ -100,12 +103,12 @@ def process_seed(  # noqa: PLR0913
         if not dry_run:
             for record in work.store.records(definition.name):
                 planner.datroot.clean(record.placement)
-        items = planner.run(dat_filter)
-        planned = [_planned(item) for item in items]
+        items = planner.run(dat_filter, None if dry_run else ask)
+        plan = [planned(item) for item in items]
         if on_plan:
-            on_plan(planned)
+            on_plan(plan)
         if dry_run:
-            for result in planned:
+            for result in plan:
                 add(result)
             return report
         executor = Executor(planner, transforms)
@@ -122,9 +125,10 @@ def process_seed(  # noqa: PLR0913
     return report
 
 
-def _planned(item: Item) -> DatResult:
+def planned(item: Item) -> DatResult:
+    """Return the result that an item will have if nothing fails."""
     return DatResult(item.key, item.plan.action, item.plan.reason,
-                     _text(item.before.placement) if item.before else None,
+                     _text(item.previous.placement) if item.previous else None,
                      _text(item.after.target) if item.after else None,
                      (item.plan.warning,) if item.plan.warning else ())
 
@@ -145,16 +149,21 @@ class Executor:
         self.transforms = transforms
         self.planner, self.store, self.datroot = planner, planner.store, planner.datroot
         self.built: set[str] = set()
+        self.renamed: dict[str, str] = {}  # done: old seed:name -> new one
         self.owners = Owners(self.store.records())
         self._parents: dict[str, tuple[object, RomIndex]] = {}
 
     def run(self, item: Item) -> DatResult:
         """Do one item, under the locks of the DAT and its parents; an error leaves the DAT as it was."""
+        if item.plan.action in (Action.MISSING, Action.VANISHED):
+            return self._missing(item)
         if item.after is None or item.plan.action in (Action.SKIP, Action.CONFLICT, Action.ERROR, Action.SKIP_OLDER):
-            return _planned(item)
+            self._is_back(item)
+            return planned(item)
         try:
             keys = [(item.seed, item.name)]
             keys += [tuple(parent.split(':', 1)) for parent in self.planner.parents(item.after) if ':' in parent]
+            keys += [(item.renamed.seed, item.renamed.name)] if item.renamed else []
             with self.store.locks.dats(keys):
                 item = self._checked(item)
                 try:
@@ -163,14 +172,21 @@ class Executor:
                     return self._do(self.planner.again(item))
         except Exception as exc:
             logger.debug('%s', item.key, exc_info=exc)
+            if item.renamed:
+                self.planner.renamed.pop(item.renamed.key, None)
             text = str(exc) if isinstance(exc, SeedProcessError) else f'{type(exc).__name__}: {exc}'
-            return replace(_planned(item), action=Action.ERROR, reason=text,
-                           place=_text(item.before.placement) if item.before else None)
+            return replace(planned(item), action=Action.ERROR, reason=text,
+                           place=_text(item.previous.placement) if item.previous else None)
 
     def _checked(self, item: Item) -> Item:
         """Plan again if the record changed since the plan (another process, or a hand edit)."""
         self.store.refresh(item.seed)
         current = self.store.get(item.seed, item.name)
+        item = replace(item, before=self._follow(item.before), after=self._follow(item.after),
+                       renamed=self._follow(item.renamed))
+        if item.renamed and self.store.get(item.renamed.seed, item.renamed.name) != item.renamed:
+            msg = f'the record of its old name ({item.renamed.name}) changed during the run; run it again'
+            raise SeedProcessError(msg)
         if (current.to_json() if current else None) == (item.before.to_json() if item.before else None):
             return item
         if item.found is None or current is None:
@@ -178,9 +194,50 @@ class Executor:
             raise SeedProcessError(msg)
         return self.planner.again(item)
 
+    def _follow(self, record: Record | None) -> Record | None:
+        """Return a record with the new names that this run gave to its parents and its owner."""
+        if record is None:
+            return None
+        settings, done = record.settings, self.renamed
+        if not done.keys() & {settings.owner, *settings.parent}:
+            return record
+        return replace(record, settings=replace(
+            settings, parent=[done.get(key, key) for key in settings.parent],
+            owner=done.get(settings.owner, settings.owner)))
+
+    def _rename(self, old: Record, new: Record) -> None:
+        """Close the record of the old name, and write the new one in the records that name it."""
+        self.store.save(replace(old, settings=replace(old.settings, status='replaced_by', replaced_by=new.key),
+                                placement=Location(), state=State()))
+        self.owners.remove(old)
+        self.renamed[old.key] = new.key
+        for seed in self.store.seeds():
+            self.store.refresh(seed)
+        for record in list(self.store.records()):
+            if (changed := self._follow(record)) is not record:
+                self.store.save(changed)
+
+    def _missing(self, item: Item) -> DatResult:
+        """Save how long a DAT is missing, on its record as it is now."""
+        self.store.refresh(item.seed)
+        current = self.store.get(item.seed, item.name)
+        if current and current.status == 'enabled':
+            state = replace(current.state, missing_runs=item.after.state.missing_runs,
+                            missing_since=item.after.state.missing_since)
+            settings = replace(current.settings, status=item.after.settings.status)
+            if (state, settings) != (current.state, current.settings):
+                self.store.save(replace(current, state=state, settings=settings))
+        return planned(item)
+
+    def _is_back(self, item: Item) -> None:
+        """Forget that a DAT was missing: it is in the download, also if it is not used."""
+        record = self.store.get(item.seed, item.name) if item.found else None
+        if record and record.state.missing_runs:
+            self.store.save(replace(record, state=State(record.state.reprocess)))
+
     def _do(self, item: Item) -> DatResult:
         action, before, after = item.plan.action, item.before, item.after
-        result = _planned(item)
+        result = planned(item)
         if action in (*BUILDS, Action.MOVE):
             self._check_owner(after)
         if action in BUILDS:
@@ -196,10 +253,15 @@ class Executor:
             return replace(result, place=None)
         elif action is not Action.UNCHANGED:
             return result
-        saved = replace(after, placement=replace(after.target), state=State())
+        state = State()
+        if item.found is None:  # it was not in the download: it is still missing
+            state = replace(after.state, reprocess=None if action in BUILDS else after.state.reprocess)
+        saved = replace(after, placement=replace(after.target), state=state)
         if before is None or saved.to_json() != before.to_json():
             self.store.save(saved)
         self.owners.remove(saved)
+        if item.renamed:
+            self._rename(item.renamed, saved)
         self.owners.add(saved)
         return result
 
@@ -207,14 +269,15 @@ class Executor:
         """Stop if another DAT has the place now: one that this run did not move yet, or of another process."""
         if any([self.store.refresh(seed) for seed in self.store.seeds()]):  # noqa: C419 - each one is read again
             self.owners = Owners(self.store.records())
-        if owner := self.owners.conflict(after):
+        owner = self.owners.conflict(after)
+        if owner and self.planner.renamed.get(owner) != after.key:
             msg = f'{after.target.path} still belongs to {owner}; run it again'
             raise SeedProcessError(msg)
 
     # ------------------------------------------------------------------ building
 
     def _build(self, item: Item) -> tuple[Merged | None, list[str]]:
-        before, after = item.before, item.after
+        before, after = item.previous, item.after
         merge, warnings = self._merge(after, mia=self._marks_mia(item))
         merged = Merged()
 

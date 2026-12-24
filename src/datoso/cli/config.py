@@ -67,6 +67,9 @@ def config(  # noqa: C901, PLR0913 - one branch per flag
             if wanted:
                 target = ROOT_FOLDER / REFERENCES[name][0] if package else None
                 logger.info('Updated: %s', session.app.update_reference(name, target=target))
+        if rules_update and not package and (moves := session.app.pending_moves()):
+            logger.info('%i DATs have another place now: "datoso all --recalculate" moves them, or the next --process',
+                        moves)
     else:
         print(json.dumps({name: dict(values) for name, values in session.settings.sections.items()}, indent=4))
 

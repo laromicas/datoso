@@ -6,6 +6,9 @@ release 2.0.0b3 (not released yet)
 - New: --dry-run, --allow-older, --process-anyway, --restore-backup, --backup-export, --redownload, --no-wait,
   --wait-timeout, dat --follow-up, dat --move, edits of several DATs with dat --find, seed forget, migrate,
   doctor --backups, exports (Export<Name>), hooks (HookAfterFetch, HookAfterProcess), AlwaysDiscs
+- New: a DAT that changed its name keeps its settings and its place (RenameMode, --rename-mode); a DAT that is not in the
+  downloads any more is counted, and gets the status vanished if it is nowhere (VanishedAfter, VanishedAfterDays);
+  --recalculate moves the DATs whose place changed with the systems sheet or the settings
 - Changed: --fetch alone also shows what --process will do; after a failed fetch nothing is processed; exit codes 0 to 4;
   the fields of dat have their full name (settings.status); deduper does not change seed:name in place; an option of
   a seed is a setting for that run

@@ -7,16 +7,9 @@ import pytest
 
 from datoso import __version__
 from datoso.api import Datoso
-from datoso.cli import session as session_module
 from datoso.fetch.kept import LIST
 from datoso.seed import Source
 from tests.datoso.pipeline.conftest import dat_text, namer
-
-
-@pytest.fixture
-def terminal(monkeypatch):
-    """Act as if a person is there."""
-    monkeypatch.setattr(session_module.Session, 'terminal', property(lambda _self: True))
 
 
 def test_the_version(cli):

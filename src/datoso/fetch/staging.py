@@ -51,6 +51,13 @@ class Coverage:
             return True
         return self.folders is not None and not any(_within(path, folder) for folder in self.folders)
 
+    def brings(self, path: str, name: str) -> bool:
+        """Whether the DAT ``name``, at ``path``, would be in the download if its source still had it."""
+        if any(_within(path, folder) for folder in self.failed):
+            return False
+        return self.folders is None or any(_within(path, folder) and (names is None or name in names)
+                                           for folder, names in self.folders.items())
+
     def looks_inside(self, path: str) -> bool:
         """Whether part of the folder ``path`` is covered or failed on its own."""
         return any(name != path and _within(name, path) for name in (*(self.folders or ()), *self.failed, *self.same))
