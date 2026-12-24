@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger('datoso')
 STYLES = {logging.WARNING: 'yellow', logging.ERROR: 'red'}
-SILENT = (Action.UNCHANGED, Action.SKIP, Action.SKIP_OLDER)  # shown with -v
+SILENT = (Action.UNCHANGED, Action.SKIP, Action.SKIP_OLDER, Action.MISSING)  # shown with -v
 BAD = (Action.ERROR, Action.CONFLICT)
 FORMAT = logging.Formatter('[%(asctime)s - %(levelname)s] - %(message)s', '%Y-%m-%d %H:%M:%S')
 

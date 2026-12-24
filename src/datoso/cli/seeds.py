@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 import typer
 from rich.markup import escape
 
-from datoso.api import LockedError, SeedLoadError
+from datoso.api import Action, LockedError, SeedLoadError
 from datoso.cli.options import (
     CONTEXT,
     GLOBALS,
@@ -27,6 +27,8 @@ from datoso.cli.output import logger
 from datoso.cli.session import Session  # noqa: TC001 - typer reads the annotations
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from datoso.seed import SeedDefinition
 
 RUN = [
@@ -37,16 +39,24 @@ RUN = [
         '-fd', '--filter', help='Only the DATs with this text in their path', rich_help_panel='Process')], None),
     flag('allow_older', '--allow-older', text='Also take a DAT that is older than the one in the DatRoot',
          panel='Process'),
+    param('rename_mode', Annotated[Literal['confirm', 'auto', 'off'] | None, typer.Option(
+        '--rename-mode', help='What to do with a DAT that seems to have a new name (PROCESS.RenameMode)',
+        rich_help_panel='Process')], None),
     flag('process_anyway', '--process-anyway', text='Process also if the fetch fails', panel='Process'),
     flag('redownload', '--redownload', text='Download again the files that the backup already has', panel='Fetch'),
     flag('no_wait', '--no-wait', text='Stop if another datoso works on the seed', panel='Locks'),
     param('wait_timeout', Annotated[float | None, typer.Option(
         '--wait-timeout', help='How many seconds to wait for another datoso', rich_help_panel='Locks')], None),
 ]
+RECALCULATE = [
+    flag('recalculate', '--recalculate', text='Only move the DATs whose place changed (systems sheet, settings)',
+         panel='Process'),
+    flag('yes', '-y', '--yes', text='With --recalculate: move without asking', panel='Process'),
+]
 OVERWRITE = '--overwrite'
 OVERWRITE_TEXT = 'Build again also the DATs that did not change'
 SEED = [
-    *RUN, flag('overwrite', '-o', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
+    *RUN, *RECALCULATE, flag('overwrite', '-o', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
     flag('details', '-d', '--details', text='Show the details of the seed'),
     param('restore_backup', Annotated[datetime | None, typer.Option(
         '--restore-backup', formats=['%Y-%m-%d'], help='Put the download of a day back (then use --process)',
@@ -58,7 +68,7 @@ SEED = [
     flag('upper', '--upper', text='If that day has no backup, use the one after it', panel='Backups'),
 ]
 ALL = [
-    *RUN, flag('overwrite', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
+    *RUN, *RECALCULATE, flag('overwrite', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
     param('exclude', Annotated[list[str] | None, typer.Option(
         '-e', '--exclude', callback=list_callback(), help='Not these seeds, repeat or comma list')], None),
     param('only', Annotated[list[str] | None, typer.Option(
@@ -71,11 +81,30 @@ def run_options(session: Session, values: dict[str, Any]) -> dict[str, Any]:
     if values.pop('overwrite'):
         session.values['PROCESS', 'Overwrite'] = 'true'
     options = {one.name: values.pop(one.name) for one in RUN}
+    if mode := options.pop('rename_mode'):
+        session.values['PROCESS', 'RenameMode'] = mode
     options['wait'], options['timeout'] = not options.pop('no_wait'), options.pop('wait_timeout')
     if not (options['fetch'] or options['process'] or options['dry_run']):
         msg = 'say what to do: --fetch, --process or --dry-run'
         raise typer.BadParameter(msg)
+    options['ask'] = session.ask
     return options
+
+
+def recalculate(session: Session, seeds: Callable[[], list[str]], values: dict[str, Any]) -> None:
+    """Do ``--recalculate`` and exit, if it was given."""
+    wanted, yes = values.pop('recalculate'), values.pop('yes')
+    if not wanted:
+        return
+    if values['fetch'] or values['process']:
+        msg = '--recalculate can not be used with --fetch or --process (which also moves the DATs)'
+        raise typer.BadParameter(msg)
+    apply = False if values['dry_run'] else True if yes else None
+    reports = session.app.recalculate(seeds(), apply=apply, ask=session.ask)
+    moves = sum(report.count(Action.MOVE) for report in reports)
+    planned = all(report.planned_only for report in reports)
+    logger.info('%i DATs %s', moves, 'moved' if not planned else 'have another place; nothing was moved')
+    raise typer.Exit(max((report.exit_code for report in reports), default=0))
 
 
 # ---------------------------------------------------------------------- one seed
@@ -121,6 +150,7 @@ def run_seed(session: Session, definition: SeedDefinition, values: dict[str, Any
     if restore:
         restore_backup(session, name, restore.date(), pick)
         return
+    recalculate(session, lambda: [name], values)
     options = run_options(session, values)  # before the application: it can change the settings
     run = session.app.run(name, lambda: session.stopped, **options)
     raise typer.Exit(max(run.exit_code, int(session.stopped)))
@@ -157,6 +187,7 @@ def run_all(ctx: typer.Context, **values: Any) -> None:  # noqa: ANN401
     """Run every installed seed; one that fails does not stop the others."""
     session = session_of(ctx, values)
     only, exclude = values.pop('only') or (), values.pop('exclude') or ()
+    recalculate(session, lambda: session.app.chosen(only, exclude), values)
     options = run_options(session, values)
     code, failed = 0, []
     for name in session.app.chosen(only, exclude):

@@ -1,7 +1,7 @@
 """What to do with one DAT (O6, decision 6): decided from its record and the downloaded file, before any write."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 
 class Action(StrEnum):
-    """The plan results of O6 (rename, vanished and missing are added by phase 9)."""
+    """The plan results of O6."""
 
     UNCHANGED = 'Unchanged'
     CREATE = 'Create'
@@ -47,6 +47,10 @@ class Plan:
     reason: str = ''
     warning: str | None = None
     older: bool = False  # the download is older than the placed DAT, whose source stays
+
+    def warn(self, text: str) -> Plan:
+        """Return the plan with one more warning."""
+        return replace(self, warning=f'{self.warning}; {text}' if self.warning else text)
 
 
 def plan_dat(  # noqa: PLR0911 - one return per plan result

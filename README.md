@@ -82,6 +82,8 @@ $ datoso redump -f -p                      # Both. If the fetch fails, nothing i
 $ datoso all -f -p --exclude nointro       # Every installed seed but nointro (--only: only these)
 $ datoso redump --process --overwrite      # Build every DAT again
 $ datoso redump --process --allow-older    # Also take a DAT that is older than the one in the DatRoot
+$ datoso redump --process --rename-mode auto   # A DAT with a new name keeps its settings and place, without asking
+$ datoso all --recalculate                 # Only move the DATs whose place changed (systems sheet, your settings)
 
 # The backups of the downloads
 $ datoso redump --restore-backup 2026-12-01           # Put the download of a day back (--lower / --upper: the nearest day)
