@@ -106,6 +106,18 @@ def test_two_files_of_one_dat_the_newest_is_used(work):
     assert sorted(str(result.action) for result in work.report.results) == ['Create', 'Skip']
 
 
+@pytest.mark.parametrize('placed', ['a', 'b'])
+def test_two_files_with_the_same_date_the_placed_one_stays(work, placed):
+    dats = {'a': dat_text('One', 'a', version='2024-07-25'), 'b': dat_text('One', 'b', version='25-07-2024')}
+    work.dats(**{placed: dats[placed]})
+    work.run()
+    before = work.tree()
+    work.dats(**dats)
+    work.run()
+    assert sorted(str(one.action) for one in work.report.results) == ['Skip', 'Unchanged']
+    assert work.tree() == before
+
+
 def test_release_mode_sees_the_dats_that_the_filter_hides(work):
     work.dats(dated=dat_text('One'), release=dat_text('One', 'ab', '#1'))
     assert work.run(dat_filter='release') == {'One': 'Skip'}

@@ -11,6 +11,9 @@ from datoso.store.records import Stamp
 @pytest.mark.parametrize(('text', 'expected'), [
     ('2026-12-18', datetime(2026, 12, 18)),
     ('20261208', datetime(2026, 12, 8)),
+    ('25-02-2024', datetime(2024, 2, 25)),
+    ('03-09-2022', datetime(2022, 9, 3)),
+    ('02-25-2024', None),
     ('20250115-113934', datetime(2025, 1, 15, 11, 39, 34)),
     ('2024-05-01 05-24-00', datetime(2024, 5, 1, 5, 24)),
     ('2024-05-01 05:24:00', datetime(2024, 5, 1, 5, 24)),
@@ -59,6 +62,14 @@ def d(date=None, version=None):
 ])
 def test_compare(old, new, order):
     assert compare(old, new) is order
+
+
+@pytest.mark.parametrize(('old', 'new', 'order'), [
+    ('2026-10-29', '25-02-2024', Order.OLDER), ('25-02-2024', '2026-10-29', Order.NEWER),
+    ('2024-07-25', '25-07-2024', Order.EQUAL), ('25-07-2024', '2024-07-25', Order.EQUAL),
+])
+def test_a_date_with_the_day_first(old, new, order):
+    assert compare(d(old, version=old), d(new, version=new)) is order
 
 
 DATED, RELEASE = d('20261217-063752'), d('#3452 + z1757')

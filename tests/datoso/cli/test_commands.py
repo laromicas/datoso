@@ -57,7 +57,7 @@ def test_dat_edits(work, placed):
 @pytest.mark.parametrize(('answer', 'place'), [('y\n', 'New/top.dat'), ('n\n', 'Top/top.dat')])
 def test_dat_asks_before_a_move(work, placed, terminal, answer, place):  # noqa: ARG001
     code, _, err = placed('dat', '-d', 'x:Top', '-s', 'settings.path=New', answer=answer)
-    assert (code, place in work.tree(), 'Top/top.dat → New/top.dat' in err) == (0, True, True)
+    assert (code, place in work.tree(), 'x:Top\n    Top → New\n' in err) == (0, True, True)
 
 
 def test_dat_asks_before_an_edit_of_several(placed, terminal):  # noqa: ARG001

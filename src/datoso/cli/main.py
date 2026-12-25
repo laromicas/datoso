@@ -24,6 +24,7 @@ from datoso.api import (
     StoreError,
 )
 from datoso.api.discovery import installed_plugins
+from datoso.api.report import say
 from datoso.cli.config import config
 from datoso.cli.dat import dat
 from datoso.cli.options import CONTEXT, GLOBALS, command, exclusive, list_callback, param, session_of, with_params
@@ -221,7 +222,7 @@ def doctor_command(
         errors += problem.error
         (logger.error if problem.error else logger.warning)(
             '%s%s', f'{problem.seed}: ' if problem.seed else '', problem.text)
-    logger.info('%i problems, %i of them errors', found, errors)
+    say((f'{found} problems, {errors} of them errors', 'red' if errors else 'yellow' if found else 'green'))
     raise typer.Exit(FAILED if errors else 0)
 
 

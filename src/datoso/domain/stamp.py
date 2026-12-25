@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from datoso.store.records import Stamp
 
 DATE = re.compile(r'(\d{4})-(\d{2})-(\d{2})(?:[ _T](\d{2})[-:](\d{2})[-:](\d{2}))?')
+DAY_FIRST = re.compile(r'(\d{2})-(\d{2})-(\d{4})')
 COMPACT = re.compile(r'(\d{4})(\d{2})(\d{2})(?:-(\d{2})(\d{2})(\d{2}))?')
 LONG = re.compile(r'(?:[A-Za-z]+, *)?([A-Za-z]+) +(\d{1,2}), *(\d{4})(?:[ @]+(\d{2}):(\d{2})(?::(\d{2}))?)?')
 MONTHS = ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec')
@@ -40,6 +41,9 @@ def parse_date(text: str | None, date_format: str | None = None) -> datetime | N
             return datetime.strptime(text, date_format)  # noqa: DTZ007 - DAT dates have no time zone
         if match := DATE.fullmatch(text) or COMPACT.fullmatch(text):
             return datetime(*(int(part) for part in match.groups() if part is not None))  # noqa: DTZ001
+        if match := DAY_FIRST.fullmatch(text):
+            day, month, year = (int(part) for part in match.groups())
+            return datetime(year, month, day)  # noqa: DTZ001
         if match := LONG.fullmatch(text):
             month, day, year, *time = match.groups()
             number = MONTHS.index(month[:3].lower()) + 1
@@ -62,6 +66,8 @@ def parse_version(text: str | None) -> tuple[int, ...] | None:
     text = (text or '').strip()
     if PLACEHOLDER.fullmatch(text) or RELEASE.fullmatch(text):
         return None
+    if DAY_FIRST.fullmatch(text) and (date := parse_date(text)):  # a version that is a date
+        return date.year, date.month, date.day
     numbers = tuple(int(number) for number in re.findall(r'\d+', text))
     return numbers or None
 
