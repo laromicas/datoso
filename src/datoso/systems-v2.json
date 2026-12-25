@@ -1332,12 +1332,7 @@
  {
   "company": "NEC",
   "system": "PC Engine CD & TurboGrafx CD",
-  "system_type": "Console",
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
-  }
+  "system_type": "Console"
  },
  {
   "company": "NEC",
@@ -1346,11 +1341,6 @@
   "override": {
    "company": "NEC",
    "system": "PC Engine CD & TurboGrafx CD"
-  },
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
   }
  },
  {
@@ -1360,11 +1350,6 @@
   "override": {
    "company": "NEC",
    "system": "PC Engine CD & TurboGrafx CD"
-  },
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
   }
  },
  {
@@ -1374,11 +1359,6 @@
   "override": {
    "company": "NEC",
    "system": "PC Engine CD & TurboGrafx CD"
-  },
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
   }
  },
  {
@@ -2278,12 +2258,7 @@
  {
   "company": "Panasonic",
   "system": "3DO Interactive Multiplayer",
-  "system_type": "Console",
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
-  }
+  "system_type": "Console"
  },
  {
   "company": null,
@@ -2292,11 +2267,6 @@
   "override": {
    "company": "Panasonic",
    "system": "3DO Interactive Multiplayer"
-  },
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
   }
  },
  {
@@ -2312,12 +2282,7 @@
  {
   "company": "Philips",
   "system": "CD-i",
-  "system_type": "Console",
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
-  }
+  "system_type": "Console"
  },
  {
   "company": "Philips",
@@ -2770,12 +2735,7 @@
  {
   "company": "Sega",
   "system": "Nu",
-  "system_type": "Arcade",
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
-  }
+  "system_type": "Arcade"
  },
  {
   "company": null,
@@ -2785,11 +2745,6 @@
    "company": "Sega",
    "system": "Nu",
    "collection": "DataCollective"
-  },
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
   }
  },
  {
@@ -2800,11 +2755,6 @@
    "company": "Sega",
    "system": "Nu",
    "collection": "DataCollective"
-  },
-  "extra_configs": {
-   "empty_suffix": {
-    "redump": "Discs"
-   }
   }
  },
  {
@@ -3484,7 +3434,12 @@
  {
   "company": null,
   "system": "Audio CD",
-  "system_type": "Audio"
+  "system_type": "Audio",
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
+  }
  },
  {
   "company": "Audio CD",
@@ -3494,6 +3449,11 @@
    "system": "Audio CD",
    "suffix": "Spillover Tracks",
    "company": ""
+  },
+  "extra_configs": {
+   "empty_suffix": {
+    "redump": "Discs"
+   }
   }
  },
  {
