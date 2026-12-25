@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 from datoso.errors import SeedFetchError
-from datoso.fetch.download import Downloader, FetchProgress, base_name
+from datoso.fetch.download import Downloader, FetchProgress, base_name, downloaded
 from datoso.fetch.kept import KeptFiles, Published
 from datoso.fetch.staging import Coverage, Origin, Staging, clean_folder, file_sha1
 
@@ -82,6 +82,7 @@ class Context:
             return None
         self.log.debug('Not changed, the kept file is used: %s', place)
         self.published[path] = Published(place, url, now)
+        self.downloader.report(downloaded(path, 'Not changed'))
         return path
 
     def unchanged(self, files: Iterable[Path], folder: str) -> bool:
@@ -97,7 +98,7 @@ class Context:
             return False
         if not all((self.staging.current / name).is_file() for name in inside):
             return False
-        self.log.info('%s: nothing new', folder or 'fetch')
+        self.log.debug('%s: nothing new', folder or 'fetch')
         self.coverage.same.add(folder)
         return True
 
@@ -117,7 +118,9 @@ class Context:
         names: dict[str, tuple[str, str]] = {}  # name: (member, SHA-1)
         try:
             with zipfile.ZipFile(archive) as opened:
-                for info in opened.infolist():
+                members_of = opened.infolist()
+                for number, info in enumerate(members_of):
+                    self._extracting(archive, number, len(members_of))
                     name = info.filename.replace('\\', '/')
                     if info.is_dir() or not name.startswith(prefix) or not accept(name.removeprefix(prefix)):
                         continue
@@ -133,12 +136,17 @@ class Context:
         except (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError) as exc:
             msg = f'{Path(archive).name} cannot be extracted: {exc}'
             raise SeedFetchError(msg) from exc
+        finally:
+            self._extracting(archive, 1, 1)
         if not names:
             msg = f'{Path(archive).name} has no file to extract{f" in {strip}" if strip else ""}'
             raise SeedFetchError(msg)
         for name, (member, sha1) in names.items():
             self._from(_move(temporary / name, target / name), archive, member, sha1)
         return [target / name for name in names]
+
+    def _extracting(self, archive: Path, done: int, total: int) -> None:
+        self.downloader.report(FetchProgress(archive.name, done, total, finished=done == total, state='Extracting'))
 
     def folder(self, name: str = '') -> Path:
         """See ``FetchContext.folder``."""
@@ -162,7 +170,7 @@ class Context:
     def failed(self, folder: str, error: BaseException | str, *, keep_new: bool = False) -> None:
         """See ``FetchContext.failed``."""
         folder = clean_folder(folder)
-        self.log.error('%s: %s', folder or 'fetch', error)
+        self.log.debug('%s: %s', folder or 'fetch', error)  # the end of the fetch shows it
         before = self.coverage.failed.get(folder)
         if keep_new and (before is None or folder in self.coverage.partial):
             self.coverage.partial.add(folder)
@@ -170,9 +178,9 @@ class Context:
             self.coverage.partial.discard(folder)
         self.coverage.failed[folder] = f'{before}; {error}' if before else str(error)
 
-    def progress(self, label: str, done: int, total: int | None = None) -> None:
+    def progress(self, label: str, done: int, total: int | None = None, *, size: bool = False) -> None:
         """See ``FetchContext.progress``."""
-        self.downloader.report(FetchProgress(label, done, total, finished=total is not None and done >= total))
+        self.downloader.report(FetchProgress(label, done, total, size, total is not None and done >= total))
 
 
 def _move(origin: Path, target: Path) -> Path:

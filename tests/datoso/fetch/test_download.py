@@ -41,8 +41,9 @@ def test_names(site, downloader, tmp_path):
 def test_progress(site, tmp_path):
     seen = []
     Downloader(report=seen.append).get(site.add('/a.dat', b'x' * 10), tmp_path)
-    assert [(p.label, p.done, p.total, p.finished) for p in seen] == [
-        ('a.dat', 0, 10, False), ('a.dat', 10, 10, False), ('a.dat', 10, 10, True)]
+    assert [(p.label, p.done, p.total, p.finished, p.state) for p in seen] == [
+        ('a.dat', 0, 10, False, 'Downloading'), ('a.dat', 10, 10, False, 'Downloading'),
+        ('a.dat', 10, 10, True, 'Downloading'), ('a.dat', 10, 10, True, 'Done')]
 
 
 def test_a_busy_or_broken_server_is_tried_again(site, downloader, tmp_path):

@@ -70,5 +70,5 @@ class FetchContext(Protocol):
         missing.
         """
 
-    def progress(self, label: str, done: int, total: int | None = None) -> None:
-        """Report a step of the seed's own (downloads report themselves)."""
+    def progress(self, label: str, done: int, total: int | None = None, *, size: bool = False) -> None:
+        """Report a step of the seed's own (downloads report themselves); ``size``: the numbers are bytes."""

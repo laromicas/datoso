@@ -20,6 +20,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from types import FrameType
 
+    from datoso.api import SeedRun
+
 LISTED = 20
 
 
@@ -34,6 +36,7 @@ class Session:
     debug: bool = False
     values: dict[tuple[str, str], str] = field(default_factory=dict)  # settings that the flags give
     stopped: bool = False
+    reporter: Reporter = field(init=False)  # made with the application
     show_unknown: bool = True  # warn about the settings that datoso does not know
 
     def add(self, flags: dict[str, bool]) -> None:
@@ -76,10 +79,18 @@ class Session:
         for error in app.plugin_errors:
             logger.warning('%s', error)
         quiet = self.settings.boolean('COMMAND', 'Quiet')
-        Reporter(app, self.err, bars=self.err.is_terminal and not quiet)
+        self.reporter = Reporter(app, self.err, bars=self.err.is_terminal and not quiet)
         app.on(events.PlanReady, self._catch_stop)
         app.on(events.RunFinished, lambda _event: signal.signal(signal.SIGINT, signal.default_int_handler))
         return app
+
+    def run(self, seed: str, **options: Any) -> SeedRun:  # noqa: ANN401
+        """Run a seed; the live lines go away however it ends."""
+        app = self.app
+        try:
+            return app.run(seed, lambda: self.stopped, **options)
+        finally:
+            self.reporter.stop()
 
     # ------------------------------------------------------------------ Ctrl-C
 

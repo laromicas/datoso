@@ -30,6 +30,7 @@ T = TypeVar('T')
 logger = logging.getLogger(__name__)
 
 CHUNK = 256 * 1024
+DOWNLOADING = 'Downloading'
 MAX_WAIT = 60  # seconds, the longest wait between two tries
 RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
 COMMANDS: dict[str, Callable[[str, Path], list[str]]] = {
@@ -49,6 +50,7 @@ class FetchProgress:
     total: int | None = None
     is_file: bool = False  # done and total are bytes of one file
     finished: bool = False
+    state: str = ''  # Downloading, Extracting; at the end Done or Not changed; '': a step of the seed's own
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,12 @@ def base_name(name: str) -> str | None:
     return None if name in ('', '.', '..') else name
 
 
+def downloaded(path: Path, state: str) -> FetchProgress:
+    """Return the last report of a file: ``Done`` or ``Not changed``."""
+    size = path.stat().st_size
+    return FetchProgress(path.name, size, size, is_file=True, finished=True, state=state)
+
+
 class Downloader:
     """One run's downloads: one session (cookies), retries, timeouts. ``get`` may run in several threads."""
 
@@ -128,6 +136,7 @@ class Downloader:
             if target.exists():
                 logger.warning('Two downloads have the same name, the last one stays: %s', target.name)
             partial.replace(target)
+            self.report(downloaded(target, 'Done'))
         except OSError as exc:
             msg = f'{url}: {exc}'
             raise DownloadError(msg) from exc
@@ -177,7 +186,7 @@ class Downloader:
         if name is None:  # the tools do not say the name in a way that is safe to read
             with self._open(url) as response:
                 name = self._name(url, response)
-        self._command(url, partial)
+        self._command(url, partial, name)
         return name
 
     def _open(self, url: str) -> requests.Response:
@@ -212,29 +221,29 @@ class Downloader:
             name = name or self._name(url, response)
             self.answers[url] = SiteFile.of(response)
             total, done = self.answers[url].size, 0
-            self.report(FetchProgress(name, 0, total, is_file=True))
+            self.report(FetchProgress(name, 0, total, is_file=True, state=DOWNLOADING))
             try:
                 with partial.open('wb') as file:
                     for chunk in response.iter_content(CHUNK):
                         file.write(chunk)
                         done += len(chunk)
-                        self.report(FetchProgress(name, done, total, is_file=True))
+                        self.report(FetchProgress(name, done, total, is_file=True, state=DOWNLOADING))
             except requests.RequestException as exc:  # the connection broke, or the body is shorter than announced
                 raise _RetryableError(exc) from exc
             finally:
-                self.report(FetchProgress(name, done, total, is_file=True, finished=True))
+                self.report(FetchProgress(name, done, total, is_file=True, finished=True, state=DOWNLOADING))
         return name
 
-    def _command(self, url: str, partial: Path) -> None:
+    def _command(self, url: str, partial: Path, name: str) -> None:
         if shutil.which(self.tool) is None:
             msg = f'{self.tool} is not installed ([DOWNLOAD] PrefferDownloadUtility)'
             raise DownloadError(msg)
-        self.report(FetchProgress(partial.name, 0, is_file=True))
+        self.report(FetchProgress(name, 0, is_file=True, state=DOWNLOADING))
         try:
             done = subprocess.run(COMMANDS[self.tool](url, partial), capture_output=True, text=True,  # noqa: S603
                                   errors='replace', check=False)
         finally:
-            self.report(FetchProgress(partial.name, 0, is_file=True, finished=True))
+            self.report(FetchProgress(name, 0, is_file=True, finished=True, state=DOWNLOADING))
         if done.returncode:
             lines = [line for line in f'{done.stdout}\n{done.stderr}'.splitlines() if line.strip()]
             msg = f'{self.tool} ended with code {done.returncode}: {lines[-1] if lines else ""}'

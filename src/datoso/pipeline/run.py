@@ -50,6 +50,7 @@ class DatResult:
     place: str | None = None  # its place now
     warnings: tuple[str, ...] = ()
     merged: Merged | None = None
+    versions: tuple[str | None, str | None] = (None, None)  # its date (or version) before and now
 
 
 @dataclass
@@ -130,7 +131,12 @@ def planned(item: Item) -> DatResult:
     return DatResult(item.key, item.plan.action, item.plan.reason,
                      _text(item.previous.placement) if item.previous else None,
                      _text(item.after.target) if item.after else None,
-                     (item.plan.warning,) if item.plan.warning else ())
+                     (item.plan.warning,) if item.plan.warning else (),
+                     versions=(_version(item.previous), _version(item.after)))
+
+
+def _version(record: Record | None) -> str | None:
+    return (record.source.stamp.date or record.source.stamp.version) if record else None
 
 
 def _save_run(report: RunReport, work: Workspace, *, complete: bool) -> None:

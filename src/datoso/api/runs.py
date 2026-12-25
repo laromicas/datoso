@@ -102,7 +102,8 @@ class Runner:
         return result
 
     def _progress(self, step: FetchProgress) -> None:
-        self.send(Progress(self.seed, step.label, step.done, step.total, step.is_file, step.finished))
+        self.send(Progress(self.seed, step.label, step.done, step.total, step.is_file, step.finished,
+                           step.state))
 
     def _export(self) -> None:
         for export in self.definition.exports:
@@ -128,7 +129,8 @@ class Runner:
             done += 1
             if not dry_run:
                 self.send(result)
-                self.send(Progress(self.seed, result.key, done, total, finished=done == total))
+                self.send(Progress(self.seed, result.key, done, total, finished=done == total,
+                                   state='Processing'))
         options = self.options
         report = process_seed(
             self.definition, self.app.work, dat_filter=options.dat_filter, dry_run=dry_run,

@@ -15,9 +15,9 @@ def renamed(work, placed):
 def test_a_new_name_with_nobody_to_ask(work, renamed):
     """A warning; --rename-mode auto does it."""
     code, _, err = renamed('x', '-dr')
-    assert (code, 'x:Best: may be the new name of x:Top (100%' in err, '1 Missing' in err) == (0, True, True)
+    assert (code, 'x:Best: may be the new name of x:Top (100%' in err, '1 missing' in err) == (0, True, True)
     code, _, err = renamed('x', '-p', '--rename-mode', 'auto')
-    assert (code, 'Rename     x:Best | it was Top | Top/top.dat → Best/top.dat' in err) == (0, True)
+    assert (code, 'Renamed    Best  it was Top, Top/top.dat → Best/top.dat' in err) == (0, True)
     assert 'Top/top.dat' not in work.tree()
 
 

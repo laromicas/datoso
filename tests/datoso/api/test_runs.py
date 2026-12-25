@@ -142,6 +142,7 @@ def test_the_seeds_of_all(make):
         raise ImportError('gone')
     app = make({'PROCESS.SeedIgnoreRegEx': 'z'}, seeds={'y': crash, 'z': lambda: None, 'w': lambda: None})
     assert app.chosen() == ['w', 'x', 'y']
+    assert app.chosen(only=['z']) == ['z']  # asked for by its name
     assert app.chosen(only=['x', 'y'], exclude=['y']) == ['x']
     with pytest.raises(SeedLoadError, match='no'):
         app.chosen(only=['no'])

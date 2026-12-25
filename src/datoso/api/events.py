@@ -1,4 +1,4 @@
-"""What a run tells its listeners (O11 iv): called in the run's thread, in order."""
+"""What a run tells its listeners (O11 iv): in order, in the run's thread (``Progress`` also in download threads)."""
 from __future__ import annotations
 
 import logging
@@ -64,6 +64,7 @@ class Progress:
     total: int | None = None
     is_file: bool = False
     finished: bool = False
+    state: str = ''  # Downloading, Extracting, Processing; at the end of a file Done or Not changed; '': a step
 
 
 @dataclass(frozen=True)

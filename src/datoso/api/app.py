@@ -123,13 +123,20 @@ class Datoso:
         return Runner(self, self.seeds.load(seed), RunOptions(**options), stop).run()
 
     def chosen(self, only: Iterable[str] = (), exclude: Iterable[str] = ()) -> list[str]:
-        """Return the seeds of ``datoso all``: not in ``exclude`` or ``PROCESS.SeedIgnoreRegEx``."""
-        only, exclude, pattern = set(only), set(exclude), self.settings.get('PROCESS', 'SeedIgnoreRegEx')
+        """Return the seeds of ``datoso all``: the ones in ``only``, else all that the settings do not skip."""
+        only, exclude = set(only), set(exclude)
         if unknown := (only | exclude) - set(self.seeds.names()):
             msg = f'not installed: {", ".join(sorted(unknown))}'
             raise SeedLoadError(msg)
-        return [name for name in self.seeds.names() if name not in exclude and (not only or name in only)
-                and not (pattern and re.match(pattern, name))]
+        wanted = only or set(self.seeds.names()) - set(self.skipped())
+        return [name for name in self.seeds.names() if name in wanted - exclude]
+
+    def skipped(self) -> list[str]:
+        """Return the installed seeds that ``datoso all`` skips: ``PROCESS.SkipSeeds`` and ``SeedIgnoreRegEx``."""
+        names = {name.strip().lower() for name in self.settings.get('PROCESS', 'SkipSeeds', '').split(',')}
+        pattern = self.settings.get('PROCESS', 'SeedIgnoreRegEx')
+        return [name for name in self.seeds.names()
+                if name.lower() in names or (pattern and re.match(pattern, name))]
 
     def recalculate(self, seeds: Iterable[str], *, apply: bool | None = None,
                     ask: Callable[[Any], Any] | None = None) -> list[RunReport]:
