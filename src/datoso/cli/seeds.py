@@ -189,6 +189,8 @@ def run_all(ctx: typer.Context, **values: Any) -> None:  # noqa: ANN401
     only, exclude = values.pop('only') or (), values.pop('exclude') or ()
     recalculate(session, lambda: session.app.chosen(only, exclude), values)
     options = run_options(session, values)
+    if not only and (skipped := session.app.skipped()):
+        logger.info('Skipped by the settings: %s', ', '.join(skipped))
     code, failed, ran = 0, [], []
     for name in session.app.chosen(only, exclude):
         ran.append(name)

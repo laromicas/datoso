@@ -92,6 +92,15 @@ def test_all(work, cli):
         assert cli('all', '-p', '-o', 'x', '--no-wait')[0] == 3
 
 
+def test_all_skips_the_seeds_of_the_settings(work, cli, monkeypatch):
+    work.dats(one=dat_text('One'))
+    monkeypatch.setenv('DATOSO_PROCESS__SKIPSEEDS', 'Broken, not-installed')
+    code, _, err = cli('all', '-p')
+    assert (code, 'Skipped by the settings: broken\n' in err, list(work.tree())) == (0, True, ['One/one.dat'])
+    code, _, err = cli('all', '-p', '-o', 'broken')
+    assert (code, 'Skipped by' in err) == (1, False)
+
+
 def test_ctrl_c_stops_after_the_dat(work, cli, monkeypatch):
     work.dats(one=dat_text('One'), two=dat_text('Two'))
     monkeypatch.setattr(session_module.Session, 'app', property(press_ctrl_c(session_module.Session.app)))
