@@ -17,7 +17,7 @@ def test_a_new_name_with_nobody_to_ask(work, renamed):
     code, _, err = renamed('x', '-dr')
     assert (code, 'x:Best: may be the new name of x:Top (100%' in err, '1 missing' in err) == (0, True, True)
     code, _, err = renamed('x', '-p', '--rename-mode', 'auto')
-    assert (code, 'Renamed    Best  it was Top, Top/top.dat → Best/top.dat' in err) == (0, True)
+    assert (code, 'Renamed    Best  it was Top\n               Top\n             → Best\n' in err) == (0, True)
     assert 'Top/top.dat' not in work.tree()
 
 
@@ -42,7 +42,7 @@ def test_recalculate(work, placed, command):
     placed('dat', '-d', 'x:Top', '--set', 'settings.path=Mine', '--no-move')
     for flags in (('-dr',), ()):
         code, _, err = placed(*command, '--recalculate', *flags)
-        assert (code, 'nothing was moved' in err, 'Top/top.dat → Mine/top.dat' in err) == (0, True, True)
+        assert (code, 'nothing was moved' in err, 'Top\n               Top\n             → Mine\n' in err) == (0, True, True)
     code, _, err = placed(*command, '--recalculate', '--yes')
     assert (code, '1 DATs moved' in err, 'Mine/top.dat' in work.tree()) == (0, True, True)
     assert placed(*command, '--recalculate', '-p')[0] == 4

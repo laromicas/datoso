@@ -13,6 +13,7 @@ import typer
 from rich.console import Console
 
 from datoso.api import Datoso, MoveQuestion, RenameQuestion, events
+from datoso.api.report import move_text
 from datoso.cli.output import ConsoleReporter, logger, set_up_logging
 from datoso.settings import Settings, load_settings
 from datoso.settings.paths import Paths
@@ -140,7 +141,7 @@ class Session:
     def _ask(self, question: MoveQuestion | RenameQuestion) -> bool:
         if isinstance(question, RenameQuestion):
             return typer.confirm(question.text, default=question.certain, err=True)
-        self.show_list([f'{key}: {old} → {new}' for key, old, new in question.moves])
+        self.show_list([key + move_text(old, new) for key, old, new in question.moves])
         return typer.confirm(f'Move {len(question.moves)} DATs now?', default=True, err=True)
 
     def show_list(self, lines: list[str]) -> None:

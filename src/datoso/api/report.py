@@ -142,6 +142,8 @@ class Reporter:
         word = result.action.value if self.run.planned_only else WORDS[result.action]
         name = result.key if level == logging.ERROR else _name(result.key)  # an error may be all that -q shows
         line = f'  {word:<10} {name:<{self.run.width}}  {_detail(result)}'.rstrip()
+        if result.action not in SILENT:
+            line += move_text(result.origin, result.place, always=result.action is Action.MOVE)
         logger.log(level, '%s', line, extra={'plain': True})
         for warning in result.warnings:
             logger.warning('%s: %s', result.key, warning)
@@ -243,19 +245,29 @@ def _short(text: str, width: int) -> str:
 def _detail(result: events.DatResult) -> str:
     """Return what changed: the version, the place, or why."""
     action, (old, new) = result.action, result.versions
-    moved = bool(result.origin and result.place and _folder(result.origin) != _folder(result.place))
-    place = f'{result.origin} → {result.place}' if moved else ''
     if action is Action.UPDATE:
-        parts = [f'{old} → {new}' if old and new and old != new else result.reason, place]
+        parts = [f'{old} → {new}' if old and new and old != new else result.reason]
     elif action is Action.MOVE:
-        parts = [f'{result.origin} → {result.place}']
+        parts = []
     elif action is Action.CREATE:
         parts = [_folder(result.place or '')]
     else:
-        parts = [result.reason, place if action not in SILENT else '']
+        parts = [result.reason]
     if result.merged and result.merged.removed:
         parts.append(f'{len(result.merged.removed)} roms and {result.merged.games} games removed')
     return ', '.join(filter(None, parts))
+
+
+def move_text(old: str | None, new: str | None, *, always: bool = True) -> str:
+    """Return two more lines, the old place over the new one; the name of the file only if it changes too.
+
+    ``always=False``: nothing if the folder is the same.
+    """
+    if not (old and new) or (_folder(old) == _folder(new) and not always):
+        return ''
+    if old.rpartition('/')[2] == new.rpartition('/')[2]:
+        old, new = _folder(old) or '.', _folder(new) or '.'
+    return f'\n{" " * 15}{old}\n{" " * 13}→ {new}'
 
 
 def _folder(place: str) -> str:

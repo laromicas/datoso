@@ -100,7 +100,8 @@ def recalculate(app: Datoso, seeds: Iterable[str], *, apply: bool | None = None,
     reports = []
     for seed, items in plans.items():
         shown = [planned(item) for item in items if item.plan.action is not Action.UNCHANGED]
-        app.events.send(PlanReady(seed, tuple(shown), only_plan=not apply))
+        if shown:
+            app.events.send(PlanReady(seed, tuple(shown), only_plan=not apply))
         if apply:
             with app.locked(seed):
                 reports.append(work.move(seed, items, app.events.send))
