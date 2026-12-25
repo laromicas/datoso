@@ -1,6 +1,7 @@
 """How the events are shown."""
 import io
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
@@ -8,7 +9,8 @@ import pytest
 from rich.console import Console
 
 from datoso.api import Action, events
-from datoso.cli.output import Reporter, _time, set_up_logging
+from datoso.api.report import _time
+from datoso.cli.output import ConsoleReporter, set_up_logging
 
 
 @pytest.fixture
@@ -16,7 +18,7 @@ def screen():
     """Return a reporter on a terminal: ``(send an event, the text so far)``."""
     listeners, text = {}, io.StringIO()
     console = Console(file=text, force_terminal=True, width=120, color_system=None)
-    reporter = Reporter(SimpleNamespace(on=listeners.__setitem__), console, bars=True)
+    reporter = ConsoleReporter(SimpleNamespace(on=listeners.__setitem__), console, live=True)
     set_up_logging(console, logging.DEBUG)
     yield reporter, lambda event: listeners[type(event)](event), text.getvalue
     reporter.stop()
@@ -24,8 +26,10 @@ def screen():
 
 
 def rows(reporter):
-    """Return the live lines."""
-    return [(task.description, task.fields['state'], task.fields['size']) for task in reporter.progress.tasks]
+    """Return the live lines, without the bars."""
+    console = Console(width=120, file=io.StringIO())
+    console.print(reporter.view(120))
+    return [re.sub(r'[━╸╺]+', '', line).split() for line in console.file.getvalue().splitlines() if line]
 
 
 def test_live_lines(screen):
@@ -33,29 +37,33 @@ def test_live_lines(screen):
     mega = 1024 * 1024
     send(events.Progress('x', 'Opening', 0, 3))
     send(events.Progress('x', 'Going', 1, 3))  # the steps of a seed share a line
-    send(events.Progress('x', '[a] file', mega, 2 * mega, is_file=True, state='Downloading'))
+    send(events.Progress('x', '[a]', mega, 2 * mega, is_file=True, state='Downloading'))
     send(events.Progress('x', 'b.zip', 1, 4, state='Extracting'))
-    assert rows(reporter) == [('Going', '', '1 / 3'), ('\\[a] file', 'Downloading', '1.0 MB / 2.0 MB'),
-                              ('b.zip', 'Extracting', '1 / 4')]
-    send(events.Progress('x', '[a] file', 2 * mega, 2 * mega, is_file=True, finished=True, state='Done'))
+    assert rows(reporter) == [['Going', '1', '/', '3'], ['[a]', 'Downloading', '1.0', 'MB', '/', '2.0', 'MB'],
+                              ['b.zip', 'Extracting', '1', '/', '4']]
+    assert reporter.live
+    for state in ('Extracting', 'Done'):
+        send(events.Progress('x', 'b.zip' if state == 'Extracting' else '[a]', 2 * mega, 2 * mega, is_file=True,
+                             finished=True, state=state))
+    send(events.Progress('x', 'Going', 3, 3, finished=True))
     send(events.Progress('x', 'c.zip', 2048, 2048, is_file=True, finished=True, state='Not changed'))
-    assert rows(reporter)[-1] == ('Total', '', '1 files, 2.0 MB, 1 files not changed')
-    assert 'c.zip  2 KB' in text()
+    assert rows(reporter) == [['Total', '1', 'files,', '2.0', 'MB,', '1', 'files', 'not', 'changed']]
+    assert (bool(reporter.live), 'c.zip  2 KB' in text()) == (True, True)  # between two files the total stays
     reporter.stop()
+    assert (rows(reporter), reporter.live) == ([], None)
     send(events.Progress('x', 'x:One', 1, 2, state='Processing'))
-    send(events.Progress('x', f'x:{"Long " * 20}', 2, 3, state='Processing'))
-    (row,) = rows(reporter)
-    assert (row[0][-1], len(row[0]), row[1:]) == ('…', 40, ('Processing', '2 / 3'))
+    send(events.Progress('x', f'x:{"Long" * 20}', 2, 3, state='Processing'))
+    assert rows(reporter) == [[f'{"Long" * 10}'[:39] + '…', 'Processing', '2', '/', '3']]
     send(events.Progress('x', 'x:Three', 3, 3, finished=True, state='Processing'))
-    assert reporter.progress is None
+    assert reporter.live is None
 
 
 def test_threads_share_the_live_lines(screen):
     reporter, send, _ = screen
     with ThreadPoolExecutor(20) as pool:
-        list(pool.map(lambda number: send(events.Progress('x', str(number), 1024, is_file=True, finished=True,
+        list(pool.map(lambda number: send(events.Progress('x', str(number), 1024, is_file=True, finished=number % 2,
                                                           state='Done')), range(200)))
-    assert rows(reporter) == [('Total', '', '200 files, 200 KB')]
+    assert ['Total', '100', 'files,', '100', 'KB'] == rows(reporter)[-1]
 
 
 @pytest.mark.parametrize(('result', 'line'), [

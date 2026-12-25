@@ -46,6 +46,7 @@ class Settings:
     warnings: tuple[str, ...] = ()
     unknown: tuple[str, ...] = ()  # the warnings about keys that datoso does not know
     base: Path = field(default_factory=Path.cwd)  # relative paths are made absolute from here
+    cli: Mapping[tuple[str, str], str] = field(default_factory=dict)  # the values of the flags
 
     def _section(self, section: str) -> Mapping[str, str]:
         return self.sections.get(section.upper(), MappingProxyType({}))
@@ -181,4 +182,4 @@ def load_settings(
     for (section, key), value in (cli or {}).items():
         _set(sections, section, key, value)
     frozen = MappingProxyType({name: MappingProxyType(dict(values)) for name, values in sections.items()})
-    return Settings(frozen, tuple(warnings), tuple(unknown), base or Path.cwd())
+    return Settings(frozen, tuple(warnings), tuple(unknown), base or Path.cwd(), dict(cli or {}))

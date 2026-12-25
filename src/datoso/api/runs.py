@@ -46,6 +46,7 @@ class RunOptions:
     wait: bool = True  # for the locks
     timeout: float | None = None  # seconds; None: no limit
     ask: Callable[[RenameQuestion], Any] | None = None  # is this DAT the new name of that one?
+    on_output: Callable[[str], None] | None = None  # takes each line that the hooks print; None: they print it
 
 
 @dataclass(frozen=True)
@@ -150,6 +151,11 @@ class Runner:
                 continue
             environment = os.environ | {'DATOSO_SEED': self.seed, 'DATOSO_DOWNLOAD': str(self.dats),
                                         'DATOSO_RESULT': result}
-            done = subprocess.run(command, shell=True, env=environment, check=False)  # noqa: S602 - the user's own
+            show = self.options.on_output
+            quiet = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.PIPE, 'stderr': subprocess.STDOUT, 'text': True,
+                     'errors': 'replace'} if show else {}
+            done = subprocess.run(command, shell=True, env=environment, check=False, **quiet)  # noqa: S602 - the user's
+            for line in (done.stdout or '').splitlines() if show else ():
+                show(line)
             if done.returncode:
                 self.send(Warned(f'{key} ended with exit code {done.returncode}: {command}', self.seed))

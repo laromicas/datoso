@@ -15,6 +15,7 @@ from datoso.api.discovery import Plugin, Seeds, installed_plugins
 from datoso.api.doctor import Problem, examine
 from datoso.api.errors import DatosoError, QueryError, SeedLoadError
 from datoso.api.events import DatResult, Events, Migrated, RunFinished, Warned
+from datoso.api.overview import SeedStatus, overview
 from datoso.api.recalculate import Recalculation, recalculate
 from datoso.api.records import Records
 from datoso.api.runs import Runner, RunOptions, SeedRun
@@ -29,7 +30,8 @@ from datoso.pipeline import Workspace
 from datoso.pipeline.datroot import DatRoot
 from datoso.pipeline.sources import folder_files
 from datoso.reference import SYSTEMS, load_systems
-from datoso.settings import Settings, load_settings
+from datoso.settings import Settings, config_files, load_settings
+from datoso.settings.edit import with_value, without
 from datoso.settings.paths import Paths
 from datoso.store import Store, write_atomic
 
@@ -152,6 +154,23 @@ class Datoso:
             return 0
         work = Recalculation(self)
         return sum(item.plan.action is Action.MOVE for seed in work.planners for item in work.items(seed))
+
+    def overview(self) -> list[SeedStatus]:
+        """Return what is known of each installed seed, read again from disk. Not while a run is going."""
+        return overview(self)
+
+    def save_setting(self, section: str, key: str, value: str | None) -> Path:
+        """Write a setting in the user's file (``None`` removes it), and use the settings as they are now."""
+        file = config_files()[2]
+        text = file.read_text(encoding='utf-8') if file.is_file() else ''
+        section = section.upper()
+        text = with_value(text, section, key, value) if value is not None else without(text, {(section, key.lower())})
+        write_atomic(file, text)
+        self.settings = load_settings(cli=self.settings.cli)
+        self.paths = Paths(self.settings)
+        for name in ('store', 'work'):
+            self.__dict__.pop(name, None)
+        return file
 
     # ------------------------------------------------------------------ backups
 

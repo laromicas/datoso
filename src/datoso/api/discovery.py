@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from datoso.api.app import Datoso
+    from datoso.api.report import Reporter
     from datoso.api.runs import SeedRun
     from datoso.pipeline import DatResult
 
@@ -31,6 +32,8 @@ class Plugin:
     after_run: Callable[[SeedRun], None] | None = None
     # ``datoso dat`` on a terminal: the application, the filter, and the seed:name to open (or None)
     browse: Callable[[Datoso, str, str | None], None] | None = None
+    # ``datoso`` alone on a terminal: the application, and what shows its events
+    home: Callable[[Datoso, Reporter], None] | None = None
 
 
 class Seeds:

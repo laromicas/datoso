@@ -2,6 +2,7 @@
 import json
 import signal
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import pytest
@@ -88,6 +89,8 @@ def test_all(work, cli):
     code, _, err = cli('all', '-p', '-e', 'broken')
     assert (code, 'Total' in err) == (0, False)
     assert cli('all', '--dry-run', '--only', 'x')[0] == 0
+    err = cli('all', '--dry-run')[2]  # nothing was created
+    assert ('To create' in err, 'Created' in err) == (True, False)
     with Store(work.store.root).locks.seed('x'):
         assert cli('all', '-p', '-o', 'x', '--no-wait')[0] == 3
 
@@ -154,6 +157,32 @@ def test_a_plugin_adds_a_command(cli):
     cli.points['datoso.plugins'] = [Point('p', Plugin('p', commands=sub)), Point('odd', 1)]
     assert cli('p')[1] == 'hello\n'
     assert 'the plugin odd' in cli('dat')[2]
+
+
+def test_datoso_alone(cli, monkeypatch):
+    """The help, or the full-screen program of a plugin on a terminal."""
+    code, out, err = cli()
+    assert (code, 'Usage:' in out, err) == (4, True, '')
+    monkeypatch.setattr(session_module.Session, 'interactive', property(lambda _self: True))
+    assert 'pip install datoso_plugin_browser' in cli()[2]
+    opened = []
+    cli.points['datoso.plugins'] = [Point('p', Plugin('p', home=lambda app, reporter: opened.append((app, reporter))))]
+    assert cli()[:2] == (0, '')
+    assert cli('-v')[0] == 0
+    app, reporter = opened[0]
+    assert (type(app), reporter.active, len(opened)) == (Datoso, False, 2)
+
+
+def test_a_run_in_another_thread(work, placed, monkeypatch):
+    """The full-screen program does so: only the main thread can catch Ctrl-C."""
+    monkeypatch.setattr(session_module.Session, 'interactive', property(lambda _self: True))
+    codes = []
+
+    def home(app, _reporter):
+        with ThreadPoolExecutor() as pool:
+            codes.append(pool.submit(app.run, 'x', process=True).result().exit_code)
+    placed.points['datoso.plugins'] = [Point('p', Plugin('p', home=home))]
+    assert (placed()[0], codes) == (0, [0])
 
 
 def test_the_first_command_migrates(work, cli):

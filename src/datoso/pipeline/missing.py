@@ -31,6 +31,12 @@ class RenameQuestion:
     share: float  # which part of the old roms the new DAT has
     certain: bool  # at least PROCESS.RenameMinMatch
 
+    @property
+    def text(self) -> str:
+        """The question for a person."""
+        return (f'{self.new} is new and has {self.share:.0%} of the roms of {self.old}, which is not in the download '
+                'any more. Is it the same DAT with a new name?')
+
 
 def today() -> date:
     """Return the day (UTC)."""
