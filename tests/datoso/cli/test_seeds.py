@@ -26,15 +26,15 @@ def fetch(ctx):
 def test_fetch_shows_the_plan_and_process_does_it(work, cli):
     cli.changes['fetch'] = fetch
     code, out, err = cli('x', '--fetch')
-    assert (code, out, 'Create' in err, 'plan only, 1 Create' in err) == (0, '', True, True)
+    assert (code, out, 'Create' in err, 'x: checked    1 to create, 0 s' in err) == (0, '', True, True)
     assert work.tree() == {}
     code, _, err = cli('x', '-p')
-    assert (code, list(work.tree()), 'One/one.dat' in err) == (0, ['One/one.dat'], True)
+    assert (code, list(work.tree()), 'Created    One  One' in err) == (0, ['One/one.dat'], True)
     _, _, err = cli('x', '-p')
-    assert ('x:One' in err, '1 Unchanged' in err) == (False, True)
-    assert 'x:One' in cli('x', '-p', '-v')[2]
+    assert ('One' in err, '1 unchanged' in err) == (False, True)
+    assert 'Unchanged  One' in cli('x', '-p', '-v')[2]
     assert cli('x', '-p', '-q')[2] == ''
-    assert '1 Reprocess' in cli('x', '-p', '--overwrite')[2]
+    assert '1 rebuilt' in cli('x', '-p', '--overwrite')[2]
 
 
 def test_the_options_of_a_seed_change_its_settings(work, cli):
@@ -82,7 +82,11 @@ def test_all(work, cli):
     work.dats(one=dat_text('One'))
     code, _, err = cli('all', '-p')
     assert (code, list(work.tree()), 'Seeds with errors: broken' in err) == (1, ['One/one.dat'], True)
-    assert cli('all', '-p', '-e', 'broken')[0] == 0
+    rows = [line.split() for line in err.splitlines()]
+    assert ['x', '-', '1', '0', '0', '0', '0', '0', '0', '0', 's'] in rows
+    assert ['broken', 'not', 'run', *'---------'][:3] in [row[:3] for row in rows]
+    code, _, err = cli('all', '-p', '-e', 'broken')
+    assert (code, 'Total' in err) == (0, False)
     assert cli('all', '--dry-run', '--only', 'x')[0] == 0
     with Store(work.store.root).locks.seed('x'):
         assert cli('all', '-p', '-o', 'x', '--no-wait')[0] == 3
@@ -92,7 +96,7 @@ def test_ctrl_c_stops_after_the_dat(work, cli, monkeypatch):
     work.dats(one=dat_text('One'), two=dat_text('Two'))
     monkeypatch.setattr(session_module.Session, 'app', property(press_ctrl_c(session_module.Session.app)))
     code, _, err = cli('all', '-p', '-o', 'x')
-    assert (code, len(work.tree()), 'stopped, 1 Create' in err) == (1, 1, True)
+    assert (code, len(work.tree()), 'stopped, 1 created' in err) == (1, 1, True)
     assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
 
 

@@ -152,7 +152,7 @@ def run_seed(session: Session, definition: SeedDefinition, values: dict[str, Any
         return
     recalculate(session, lambda: [name], values)
     options = run_options(session, values)  # before the application: it can change the settings
-    run = session.app.run(name, lambda: session.stopped, **options)
+    run = session.run(name, **options)
     raise typer.Exit(max(run.exit_code, int(session.stopped)))
 
 
@@ -189,10 +189,11 @@ def run_all(ctx: typer.Context, **values: Any) -> None:  # noqa: ANN401
     only, exclude = values.pop('only') or (), values.pop('exclude') or ()
     recalculate(session, lambda: session.app.chosen(only, exclude), values)
     options = run_options(session, values)
-    code, failed = 0, []
+    code, failed, ran = 0, [], []
     for name in session.app.chosen(only, exclude):
+        ran.append(name)
         try:
-            result = session.app.run(name, lambda: session.stopped, **options).exit_code
+            result = session.run(name, **options).exit_code
         except (LockedError, SeedLoadError) as exc:
             logger.error('%s: %s', name, exc)
             result = 3 if isinstance(exc, LockedError) else 1
@@ -202,6 +203,7 @@ def run_all(ctx: typer.Context, **values: Any) -> None:  # noqa: ANN401
         if session.stopped:
             code = max(code, 1)
             break
+    session.reporter.totals(ran)
     if failed:
         logger.error('Seeds with errors: %s', ', '.join(failed))
     raise typer.Exit(code)
