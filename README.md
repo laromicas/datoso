@@ -117,7 +117,7 @@ $ datoso import [--dry-run]                    # Make the records of the DATs th
 $ datoso deduper -i <dat> -p <parent> [-o <output>]   # Remove the roms of the parent (repeat -p); --dry-run shows them
 $ datoso deduper -i <dat> -au                  # Remove its own repeated roms
 $ datoso doctor [<seed>] [--backups]           # Look for problems; nothing is changed
-$ datoso config [--path | --get A.b | --set A.b value | --rules-update | --mia-update]
+$ datoso config [--path | --get A.b | --set A.b value | --unset A.b | --clean | --rules-update | --mia-update]
 $ datoso migrate --dry-run                     # What the migration of a 1.x database will do
 ```
 

@@ -61,9 +61,11 @@ def test_pre_2_0_environment_form_warns(files):
 
 def test_unknown_key_warns_with_a_suggestion(files):
     settings = load(files, '[PROCESS]\nOverwrit = true\nTotallyNew = 1\n[PREFIXES]\nAnything = Here\n[REDUMP]\nX = 1\n')
-    assert 'unknown setting PROCESS.Overwrit; did you mean Overwrite?' in settings.warnings
-    assert 'unknown setting PROCESS.TotallyNew' in settings.warnings
-    assert not [w for w in settings.warnings if 'Anything' in w or 'REDUMP' in w]  # free and seed sections
+    assert len(settings.unknown) == 2
+    assert 'unknown setting PROCESS.Overwrit in ' in settings.unknown[0]
+    assert 'did you mean Overwrite?' in settings.unknown[0]
+    assert 'unknown setting PROCESS.TotallyNew in ' in settings.unknown[1]
+    assert not [w for w in settings.unknown if 'Anything' in w or 'REDUMP' in w]  # free and seed sections
 
 
 def test_new_2_0_keys_have_defaults(files):

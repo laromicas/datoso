@@ -34,6 +34,7 @@ class Session:
     debug: bool = False
     values: dict[tuple[str, str], str] = field(default_factory=dict)  # settings that the flags give
     stopped: bool = False
+    show_unknown: bool = True  # warn about the settings that datoso does not know
 
     def add(self, flags: dict[str, bool]) -> None:
         """Turn on the flags that were given."""
@@ -64,7 +65,7 @@ class Session:
         file = Paths(settings).log if self.logging or settings.boolean('LOG', 'Logging') else None
         set_up_logging(self.err, level, file, (settings.get('LOG', 'LogLevel') or 'DEBUG').upper(),
                        tracebacks=settings.boolean('COMMAND', 'Debug'))
-        for warning in settings.warnings:
+        for warning in (*settings.warnings, *(settings.unknown if self.show_unknown else ())):
             logger.warning('%s', warning)
         return settings
 

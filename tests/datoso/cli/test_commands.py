@@ -204,3 +204,77 @@ def test_a_plugin_browses(placed, monkeypatch, args, opened):
     code, out, err = placed('dat', *args)
     assert (code, calls) == (0, [(Datoso, *opened)] if opened else [])
     assert (bool(out), 'not shown' in err) == (opened is None, False)
+
+
+OLD = '''# mine
+[GENERAL]
+Overwrite = false
+UnionCharacter = -
+
+[PROCESS]
+Overwrite = true
+Gone = 1
+  2
+[X]
+Odd = kept
+[Broken]
+Odd = kept
+[T_EN]
+# old
+Folder = a
+'''
+
+
+@pytest.fixture
+def old_file(tmp_path):
+    """Return a settings file of 1.x."""
+    file = tmp_path / 'xdg_config_home/datoso/datoso.config'
+    file.parent.mkdir(parents=True)
+    file.write_text(OLD)
+    return file
+
+
+def test_config_unset(cli, old_file, tmp_path):
+    """The warning gives the command, and that command does not warn about what it removes."""
+    err = cli('config', '--path')[2]
+    assert f'unknown setting GENERAL.Overwrite in {old_file} ("datoso config --unset GENERAL.Overwrite" removes' in err
+    code, _, err = cli('config', '--unset', 'general.overwrite')
+    assert (code, 'unknown setting' in err, 'GENERAL.overwrite removed' in err) == (0, False, True)
+    assert old_file.read_text() == OLD.replace('Overwrite = false\n', '')
+    assert "it is 'false' now; it was 'true'" in cli('config', '--unset', 'PROCESS.Overwrite')[2]
+    cli('config', '--unset', 'PROCESS.Gone')
+    assert '[PROCESS]\n[X]' in old_file.read_text()
+    local = tmp_path / 'cwd/.datosorc'
+    local.write_text('[PROCESS]\nGone = 1\n')
+    assert '"datoso config --unset PROCESS.Gone --local" removes it' in cli('config', '--path')[2]
+    code, _, err = cli('config', '--unset', 'PROCESS.Gone')
+    assert (code, f'it is in {local}' in err) == (4, True)
+    assert cli('config', '--unset', 'PROCESS.Gone', '-l')[0] == 0
+    assert 'unknown' not in cli('config', '--path')[2]
+    assert cli('config', '--unset', 'PROCESS.Gone', '--clean')[0] == 4
+
+
+def test_a_warning_about_the_file_that_datoso_does_not_write(cli, tmp_path):
+    home = tmp_path / 'home/.datosorc'
+    home.parent.mkdir()
+    home.write_text('[PROCESS]\nGone = 1\n')
+    assert f'PROCESS.Gone in {home} (remove its line)' in cli('config', '--path')[2]
+
+
+def test_config_clean(cli, old_file, terminal):  # noqa: ARG001
+    """It keeps the sections of the installed seeds, also of one that is broken."""
+    code, _, err = cli('config', '--clean', answer='n\n')
+    assert (code, old_file.read_text()) == (1, OLD)
+    assert 'these sections: T_EN. If you uninstalled a seed for a time, its settings are removed too' in err
+    assert cli('config', '--clean', answer='y\n')[0] == 0
+    assert old_file.read_text() == ('# mine\n[GENERAL]\nUnionCharacter = -\n\n[PROCESS]\nOverwrite = true\n'
+                                    '[X]\nOdd = kept\n[Broken]\nOdd = kept\n')
+    assert old_file.with_name('datoso.config.bak').read_text() == OLD
+    assert 'nothing to remove' in cli('config', '--clean')[2]
+
+
+def test_config_clean_with_no_old_section_does_not_warn_about_seeds(cli, old_file):
+    old_file.write_text('[PROCESS]\nGone = 1\n')
+    assert cli('config', '--clean')[0] == 4
+    code, _, err = cli('config', '--clean', '--yes')
+    assert (code, 'PROCESS.Gone' in err, 'uninstalled' in err) == (0, True, False)
