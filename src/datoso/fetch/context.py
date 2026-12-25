@@ -152,6 +152,16 @@ class Context:
         """See ``FetchContext.folder``."""
         return self._inside(name)
 
+    def permanent(self, name: str) -> Path:
+        """See ``FetchContext.permanent``."""
+        path = self.staging.current.parent / clean_folder(name)
+        own = self.staging.current, self.staging.new, self.staging.old, self.work, path.parent / 'backup'
+        if path in (self.staging.current.parent, *own) or path.parent != self.staging.current.parent:
+            msg = f'{name!r} can not be a permanent folder'
+            raise SeedFetchError(msg)
+        path.mkdir(exist_ok=True)
+        return path
+
     def keep(self, path: Path, into: str = '') -> Path:
         """See ``FetchContext.keep``."""
         path, target = Path(path), self._inside(into) / Path(path).name

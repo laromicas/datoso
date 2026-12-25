@@ -54,6 +54,12 @@ class FetchContext(Protocol):
     def folder(self, name: str = '') -> Path:
         """Return a folder of the download, created, for a seed that writes the files itself."""
 
+    def permanent(self, name: str) -> Path:
+        """Return a folder of the seed that stays between fetches, created: e.g. a program and its configuration.
+
+        It is not part of the download, and a fetch that fails does not undo what is written there.
+        """
+
     def keep(self, path: Path, into: str = '') -> Path:
         """Move a file the seed got another way into the download."""
 

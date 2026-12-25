@@ -261,3 +261,23 @@ def test_a_folder_that_failed_in_part_can_use_its_new_files(run, tmp_path):
     write(tmp_path / 'x' / 'dats', many__a='old')
     run(worse)
     assert tree(tmp_path / 'x' / 'dats') == {'many/a': 'old'}
+
+
+def test_a_permanent_folder_stays(tmp_path):
+    from datoso.fetch.context import Context  # noqa: PLC0415
+    from datoso.fetch.staging import Staging  # noqa: PLC0415
+    staging = Staging(tmp_path / 'x')
+    for _ in range(2):
+        staging.begin()
+        ctx = Context('x', None, staging, None)
+        folder = ctx.permanent('exe')
+        with (folder / 'runs').open('a') as file:
+            file.write('1')
+        (ctx.folder() / 'a.dat').write_text('a')
+        staging.commit(ctx.coverage)
+        staging.finish()
+    assert (tmp_path / 'x/exe/runs').read_text() == '11'
+    assert sorted(path.name for path in (tmp_path / 'x').iterdir()) == ['dats', 'exe']
+    for name in ('', 'dats', 'dats.new', 'dats.old', 'fetch.tmp', 'backup', '../y', 'a/b'):
+        with pytest.raises(SeedFetchError):
+            ctx.permanent(name)
