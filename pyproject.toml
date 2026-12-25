@@ -38,7 +38,7 @@ all = [
     "datoso-seed-lostlevel>=2.0.0b3,<3",
     "datoso-seed-nointro>=2.0.0b4,<3",
     "datoso-seed-pleasuredome>=2.0.0b3,<3",
-    "datoso-seed-redump>=2.0.0b3,<3",
+    "datoso-seed-redump>=2.0.0b4,<3",
     "datoso-seed-tdc>=2.0.0b3,<3",
     "datoso-seed-translatedenglish>=2.0.0b4,<3",
     "datoso-seed-vpinmame>=2.0.0b4,<3",
@@ -50,7 +50,7 @@ lostlevel = [ "datoso-seed-lostlevel>=2.0.0b3,<3" ]
 nointro = [ "datoso-seed-nointro>=2.0.0b4,<3" ]
 pleasuredome = [ "datoso-seed-pleasuredome>=2.0.0b3,<3" ]
 private = [ "datoso-seed-private>=2.0.0b4,<3" ]  # not in "all"
-redump = [ "datoso-seed-redump>=2.0.0b3,<3" ]
+redump = [ "datoso-seed-redump>=2.0.0b4,<3" ]
 tdc = [ "datoso-seed-tdc>=2.0.0b3,<3" ]
 translatedenglish = [ "datoso-seed-translatedenglish>=2.0.0b4,<3" ]
 vpinmame = [ "datoso-seed-vpinmame>=2.0.0b4,<3" ]
