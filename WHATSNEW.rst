@@ -1,3 +1,9 @@
+release 2.0.0b4
+- Fixed: the extras (datoso[all], datoso[redump]...) of 2.0.0b3 could not be installed
+- New: config --unset SECTION.OPTION removes a setting from the file; config --clean removes the ones that datoso does
+  not know and the sections of seeds that are not installed (it asks first and keeps a copy)
+- The warning about an unknown setting says in which file it is and how to remove it
+
 release 2.0.0b3
 - The core is new: a fetch goes to a staging folder and replaces the download only when it is good; the process plans
   first and then writes; a DAT is changed byte by byte, so what datoso does not change stays the same

@@ -5,7 +5,7 @@ datoso.config``, ``./.datosorc``, environment variables, then CLI values. Sectio
 
 - Environment: ``DATOSO_<SECTION>__<OPTION>`` (e.g. ``DATOSO_PATHS__DATPATH=/data``). The pre-2.0 form
   ``SECTION.OPTION`` is still read, with a deprecation warning.
-- A key a core section does not know gives a warning with the closest known key.
+- A key that a core section does not know goes to ``Settings.unknown``, with its file and the closest known key.
 - A seed section may set any ``[PROCESS]`` or ``[DOWNLOAD]`` key; for that seed it wins.
 - Path keys are given back ``~``-expanded and absolute.
 - ``Settings.warnings`` has what is wrong; the caller shows it.
@@ -44,6 +44,7 @@ class Settings:
 
     sections: Mapping[str, Mapping[str, str]]  # section (upper case) → {key (as first written): value}
     warnings: tuple[str, ...] = ()
+    unknown: tuple[str, ...] = ()  # the warnings about keys that datoso does not know
     base: Path = field(default_factory=Path.cwd)  # relative paths are made absolute from here
 
     def _section(self, section: str) -> Mapping[str, str]:
@@ -130,17 +131,35 @@ def _from_environment(environ: Mapping[str, str], known: Iterable[str]) -> tuple
     return found, warnings
 
 
-def _unknown_keys(sections: Mapping[str, Mapping[str, str]], known: Mapping[str, Mapping[str, str]]) -> list[str]:
+def unknown_keys(file: Path) -> dict[str, list[str]]:
+    """Return the keys of a file that its core sections do not know, and every key of the other sections."""
+    known = _read_files(config_files()[:1])
+    found = {}
+    for section, keys in _read_files([file]).items():
+        names = {key.lower() for key in known.get(section, {})}
+        if section not in FREE_SECTIONS:
+            found[section] = [key for key in keys if key.lower() not in names]
+    return {section: keys for section, keys in found.items() if keys or section not in known}
+
+
+def core_sections() -> set[str]:
+    """Return the sections of datoso itself; the others are of the seeds."""
+    return set(_read_files(config_files()[:1]))
+
+
+def _unknown_warnings(files: Iterable[Path], known: Mapping[str, Mapping[str, str]]) -> list[str]:
     warnings = []
-    for section, keys in known.items():
-        if section in FREE_SECTIONS:
-            continue
-        names = {key.lower(): key for key in keys}
-        for key in sections.get(section, {}):
-            if key.lower() not in names:
+    _, home, _, local = config_files()
+    for file in dict.fromkeys(files):
+        for section, keys in unknown_keys(file).items():
+            names = {key.lower(): key for key in known.get(section, {})}
+            for key in keys if names else ():
                 close = difflib.get_close_matches(key.lower(), names, n=1)
                 hint = f'; did you mean {names[close[0]]}?' if close else ''
-                warnings.append(f'unknown setting {section}.{key}{hint}')
+                flag = ' --local' if file == local else ''
+                fix = 'remove its line' if file == home != local else \
+                    f'"datoso config --unset {section}.{key}{flag}" removes it'
+                warnings.append(f'unknown setting {section}.{key} in {file}{hint} ({fix})')
     return warnings
 
 
@@ -155,12 +174,11 @@ def load_settings(
     files = list(config_files() if files is None else files)
     sections = _read_files(files)
     known = {section: dict(keys) for section, keys in _read_files(files[:1]).items()}  # the package defaults
-    warnings = _unknown_keys(sections, known)
-    found, env_warnings = _from_environment(os.environ if environ is None else environ, known)
+    unknown = _unknown_warnings(files[1:], known)
+    found, warnings = _from_environment(os.environ if environ is None else environ, known)
     for section, key, value in found:
         _set(sections, section, key, value)
     for (section, key), value in (cli or {}).items():
         _set(sections, section, key, value)
-    warnings += env_warnings
     frozen = MappingProxyType({name: MappingProxyType(dict(values)) for name, values in sections.items()})
-    return Settings(frozen, tuple(warnings), base or Path.cwd())
+    return Settings(frozen, tuple(warnings), tuple(unknown), base or Path.cwd())
