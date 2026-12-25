@@ -6,13 +6,14 @@ import signal
 import sys
 from dataclasses import dataclass, field
 from functools import cached_property
+from threading import current_thread, main_thread
 from typing import TYPE_CHECKING, Any
 
 import typer
 from rich.console import Console
 
 from datoso.api import Datoso, MoveQuestion, RenameQuestion, events
-from datoso.cli.output import Reporter, logger, set_up_logging
+from datoso.cli.output import ConsoleReporter, logger, set_up_logging
 from datoso.settings import Settings, load_settings
 from datoso.settings.paths import Paths
 
@@ -36,7 +37,7 @@ class Session:
     debug: bool = False
     values: dict[tuple[str, str], str] = field(default_factory=dict)  # settings that the flags give
     stopped: bool = False
-    reporter: Reporter = field(init=False)  # made with the application
+    reporter: ConsoleReporter = field(init=False)  # made with the application
     show_unknown: bool = True  # warn about the settings that datoso does not know
 
     def add(self, flags: dict[str, bool]) -> None:
@@ -79,9 +80,9 @@ class Session:
         for error in app.plugin_errors:
             logger.warning('%s', error)
         quiet = self.settings.boolean('COMMAND', 'Quiet')
-        self.reporter = Reporter(app, self.err, bars=self.err.is_terminal and not quiet)
+        self.reporter = ConsoleReporter(app, self.err, live=self.err.is_terminal and not quiet)
         app.on(events.PlanReady, self._catch_stop)
-        app.on(events.RunFinished, lambda _event: signal.signal(signal.SIGINT, signal.default_int_handler))
+        app.on(events.RunFinished, self._catch_no_stop)
         return app
 
     def run(self, seed: str, **options: Any) -> SeedRun:  # noqa: ANN401
@@ -96,7 +97,7 @@ class Session:
 
     def _catch_stop(self, event: events.PlanReady) -> None:
         """While DATs are written, the first Ctrl-C stops after the current one, the second at once."""
-        if event.only_plan:
+        if event.only_plan or current_thread() is not main_thread():  # only the main thread can catch it
             return
 
         def stop(_number: int, _frame: FrameType | None) -> None:
@@ -104,6 +105,11 @@ class Session:
             signal.signal(signal.SIGINT, signal.default_int_handler)
             logger.warning('Stopping after this DAT (Ctrl-C again: at once)')
         signal.signal(signal.SIGINT, stop)
+
+    @staticmethod
+    def _catch_no_stop(_event: events.RunFinished) -> None:
+        if current_thread() is main_thread():
+            signal.signal(signal.SIGINT, signal.default_int_handler)
 
     # ------------------------------------------------------------------ questions
 
@@ -133,9 +139,7 @@ class Session:
 
     def _ask(self, question: MoveQuestion | RenameQuestion) -> bool:
         if isinstance(question, RenameQuestion):
-            text = (f'{question.new} is new and has {question.share:.0%} of the roms of {question.old}, which is not '
-                    'in the download any more. Is it the same DAT with a new name?')
-            return typer.confirm(text, default=question.certain, err=True)
+            return typer.confirm(question.text, default=question.certain, err=True)
         self.show_list([f'{key}: {old} → {new}' for key, old, new in question.moves])
         return typer.confirm(f'Move {len(question.moves)} DATs now?', default=True, err=True)
 

@@ -2,10 +2,9 @@
 from __future__ import annotations
 
 import json
-import re
 from enum import StrEnum
 from pathlib import Path  # noqa: TC003 - typer reads the annotations
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 
 import typer
 
@@ -16,9 +15,7 @@ from datoso.cli.options import command, exclusive
 from datoso.cli.output import logger
 from datoso.cli.session import Session  # noqa: TC001 - typer reads the annotations
 from datoso.settings import config_files, core_sections, load_settings, unknown_keys
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
+from datoso.settings.edit import with_value, without
 
 
 class SaveDirectory(StrEnum):
@@ -130,23 +127,6 @@ def set_value(session: Session, name: str, value: str, *, file: Path, yes: bool)
     logger.info('%s.%s = %s in %s', section, option, value, file)
 
 
-def with_value(text: str, section: str, option: str, value: str) -> str:
-    """Return the text of a settings file with one value changed; every other line stays."""
-    lines, current, end = text.splitlines(), '', None
-    for number, line in enumerate(lines):
-        if header := re.match(r'\[(.+)\]', line.strip()):
-            current = header[1].upper()
-        elif current == section and re.match(rf'{re.escape(option)}\s*([=:]|$)', line, re.IGNORECASE):
-            lines[number] = f'{re.split("[=:]", line)[0].strip()} = {value}'
-            return '\n'.join(lines) + '\n'
-        if current == section and line.strip():
-            end = number + 1
-    new = [f'{option} = {value}']
-    if end is None:
-        end, new = len(lines), [*([''] if lines else []), f'[{section}]', *new]
-    return '\n'.join([*lines[:end], *new, *lines[end:]]) + '\n'
-
-
 def unset_value(session: Session, name: str, file: Path) -> None:
     """Remove one setting from a file."""
     session.show_unknown = False
@@ -186,21 +166,6 @@ def clean_file(session: Session, file: Path, *, yes: bool) -> None:
     keys = {(section, key.lower()) for section in found if section in core for key in found[section]}
     _write(file, without(text, keys, others))
     logger.info('Removed. The file as it was: %s', copy)
-
-
-def without(text: str, keys: set[tuple[str, str]], sections: Iterable[str] = ()) -> str:
-    """Return the text of a settings file without some keys and whole sections; every other line stays."""
-    lines, current, removing = [], '', False
-    for line in text.splitlines():
-        if header := re.match(r'\[(.+)\]', line.strip()):
-            current, removing = header[1].upper(), False
-        elif line.strip() and not line[0].isspace():  # an indented line continues the value before it
-            removing = (current, re.split('[=:]', line)[0].strip().lower()) in keys
-        elif not line.strip():
-            removing = False
-        if not removing and current not in sections:
-            lines.append(line)
-    return '\n'.join(lines) + '\n'
 
 
 def get_value(session: Session, name: str, file: Path | None) -> None:

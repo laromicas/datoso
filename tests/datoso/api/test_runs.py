@@ -198,3 +198,12 @@ def test_the_first_use_migrates(work, make):
     assert [record.key for record in app.records.all()] == ['x:One']
     assert [type(one).__name__ for one in seen] == ['Warned', 'Migrated']
     assert make().migrate() is None
+
+
+def test_a_full_screen_program_takes_the_output_of_the_hooks(make, capfd):
+    lines = []
+    app = make({'X.HookAfterProcess': 'echo one; echo two >&2; exit 3'})
+    warned = []
+    app.on(events.Warned, lambda event: warned.append(event.text))
+    app.run('x', process=True, on_output=lines.append)
+    assert (sorted(lines), capfd.readouterr().out, 'exit code 3' in warned[0]) == (['one', 'two'], '', True)

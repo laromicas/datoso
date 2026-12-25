@@ -27,7 +27,7 @@ from datoso.api.discovery import installed_plugins
 from datoso.cli.config import config
 from datoso.cli.dat import dat
 from datoso.cli.options import CONTEXT, GLOBALS, command, exclusive, list_callback, param, session_of, with_params
-from datoso.cli.output import logger, show_migration
+from datoso.cli.output import logger, show_migration, silent_console
 from datoso.cli.seeds import all_command, broken_command, named, seed_app, seed_command
 from datoso.cli.session import Session  # noqa: TC001 - typer reads the annotations
 from datoso.errors import SeedError
@@ -97,7 +97,7 @@ def _hint(exc: Exception) -> str:
     return f' ({keys}): --follow-up now, or --follow-up next for the next --process. Nothing was saved'
 
 
-app = typer.Typer(cls=DatosoGroup, name=__app_name__, no_args_is_help=True, context_settings=CONTEXT,
+app = typer.Typer(cls=DatosoGroup, name=__app_name__, invoke_without_command=True, context_settings=CONTEXT,
                   rich_markup_mode='rich')
 
 
@@ -111,7 +111,24 @@ def show_version(value: bool) -> None:  # noqa: FBT001 - a typer callback
 def _main(ctx: typer.Context, **values: Any) -> None:  # noqa: ANN401
     """Download ROM DAT files and organize them for ROMVault."""
     values.pop('version')
-    session_of(ctx, values)
+    session = session_of(ctx, values)
+    if ctx.invoked_subcommand is None:
+        home(ctx, session)
+
+
+def home(ctx: typer.Context, session: Session) -> None:
+    """Open the full-screen program of a plugin; without one, or without a terminal, show the help."""
+    if session.interactive:
+        plugin = next((one for one in session.app.plugins if one.home), None)
+        if plugin:
+            session.app.store  # noqa: B018 - a migration says what it did before the screen opens
+            with silent_console():
+                plugin.home(session.app, session.reporter)
+            return
+    typer.echo(ctx.get_help())
+    if session.interactive:
+        logger.info('To see and run the seeds here: pip install datoso_plugin_browser')
+    raise typer.Exit(USAGE)
 
 
 app.callback()(with_params([
