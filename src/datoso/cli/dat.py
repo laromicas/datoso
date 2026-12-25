@@ -183,7 +183,7 @@ def show(session: Session, records: list[Record], fields: list[str], output: Out
         writer.writerows([text(value, '; ') for value in values(one, names).values()] for one in records)
     else:
         names = list(dict.fromkeys(['seed', 'name', *fields])) if fields else DETAILS if details else COLUMNS
-        table = Table(*names, box=ASCII)
+        table = Table(*names, box=ASCII, header_style='bold cyan', border_style='dim')
         for one in records:
             table.add_row(*(escape(text(value, ', ')) for value in values(one, names).values()))
         out = session.out

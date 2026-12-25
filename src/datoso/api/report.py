@@ -27,6 +27,14 @@ WORDS = {
     Action.MOVE: 'Moved', Action.REPROCESS: 'Rebuilt', Action.DISABLE: 'Disabled', Action.SKIP: 'Skipped',
     Action.CONFLICT: 'Conflict', Action.RENAME: 'Renamed', Action.VANISHED: 'Vanished', Action.MISSING: 'Missing',
     Action.ERROR: 'Failed'}
+ACTION_STYLES = {
+    Action.CREATE: 'green', Action.UPDATE: 'cyan', Action.MOVE: 'magenta', Action.RENAME: 'magenta',
+    Action.REPROCESS: 'blue', Action.DISABLE: 'yellow', Action.VANISHED: 'yellow', Action.MISSING: 'yellow',
+    Action.CONFLICT: 'bold red', Action.ERROR: 'bold red'}  # the others changed nothing: dim
+FETCH_STYLES = {'ok': 'green', 'partial': 'yellow', 'failed': 'bold red'}
+STATE_STYLES = {'Downloading': 'cyan', 'Extracting': 'blue', 'Processing': 'green'}
+SEED = 'bold cyan'
+OLD, NEW = 'dim', 'green'  # the two sides of a change
 DOING = (Action.CREATE, Action.UPDATE, Action.MOVE, Action.REPROCESS, Action.DISABLE, Action.RENAME)
 COLUMNS = {'Created': (Action.CREATE,), 'Updated': (Action.UPDATE,), 'Moved': (Action.MOVE, Action.RENAME),
            'Rebuilt': (Action.REPROCESS,), 'Unchanged': (Action.UNCHANGED,), 'Failed': BAD}
@@ -39,8 +47,18 @@ PREFIXES = {logging.WARNING: 'warning: ', logging.ERROR: 'error: '}
 def line_of(record: logging.LogRecord, text: str) -> Text:
     """Return a log record as a line for the screen: errors and warnings say what they are."""
     level = min(record.levelno, logging.ERROR)
-    return Text(('' if getattr(record, 'plain', False) else PREFIXES.get(level, '')) + text,
-                style=STYLES.get(level, ''))
+    styled = getattr(record, 'styled', None)
+    if styled is not None and styled.plain == text:
+        line = styled.copy()
+        line.stylize_before(STYLES.get(level, ''))
+        return line
+    return Text(PREFIXES.get(level, '') + text, style=STYLES.get(level, ''))
+
+
+def say(*parts: str | Text | tuple[str, str], level: int = logging.INFO) -> None:
+    """Log a line made of texts and ``(text, style)``: only a screen gets the styles."""
+    text = Text.assemble(*parts)
+    logger.log(level, '%s', text.plain, extra={'styled': text})
 
 
 class Reporter:
@@ -96,10 +114,11 @@ class Reporter:
         table = Table.grid(padding=(0, 1))
         for row in self.shown:
             label = row.label.removeprefix(f'{row.seed}:') if row.state == 'Processing' else row.label
-            table.add_row('', Text(_short(label, width // 3)), f'{row.state:<11}',
-                          ProgressBar(row.total, row.done, 24) if row.total else '', _size(row))
+            state = Text(f'{row.state:<11}', STATE_STYLES.get(row.state, ''))
+            table.add_row('', Text(_short(label, width // 3)), state,
+                          ProgressBar(row.total, row.done, 24) if row.total else '', Text(_size(row), 'dim'))
         if self.active and self.fetching and (total := self.run.files_text()):
-            table.add_row('', 'Total', '', '', total)
+            table.add_row('', Text('Total', 'bold'), '', '', total)
         return table
 
     def stop(self) -> None:
@@ -114,7 +133,7 @@ class Reporter:
         """Say which seed runs."""
         self.run = self.done[event.seed] = SeedDone(process=event.process)
         if event.fetch:
-            logger.info('%s: fetching', event.seed)
+            say((event.seed, SEED), ': fetching')
 
     def fetched(self, event: events.FetchFinished) -> None:
         """Say how the fetch ended."""
@@ -124,15 +143,16 @@ class Reporter:
             return  # the fetch has logged why
         for folder, error in result.coverage.failed.items():
             logger.error('%s: %s is not complete: %s', event.seed, folder or 'the download', error)
-        parts = [self.run.files_text(), '' if result.changed else 'nothing changed', self.run.lap()]
-        logger.info('%s: fetched    %s', event.seed, ', '.join(filter(None, parts)))
+        parts = [Text(self.run.files_text()), Text('' if result.changed else 'nothing changed', 'dim'),
+                 Text(self.run.lap(), 'dim')]
+        say((event.seed, SEED), ': ', ('fetched', FETCH_STYLES.get(result.result, '')), '    ', _list(parts))
 
     def planned(self, event: events.PlanReady) -> None:
         """Say how many DATs there are, and show a preview."""
         self.run.planned_only = event.only_plan
         self.run.width = min(NAME, max((len(_name(one.key)) for one in event.plan if one.action not in SILENT),
                                        default=0))
-        logger.info('%s: %s %i DATs', event.seed, 'checking' if event.only_plan else 'processing', len(event.plan))
+        say((event.seed, SEED), f': {"checking" if event.only_plan else "processing"} {len(event.plan)} DATs')
         for result in event.plan if event.only_plan else ():
             self.result(result)
 
@@ -141,10 +161,12 @@ class Reporter:
         level = logging.ERROR if result.action in BAD else logging.DEBUG if result.action in SILENT else logging.INFO
         word = result.action.value if self.run.planned_only else WORDS[result.action]
         name = result.key if level == logging.ERROR else _name(result.key)  # an error may be all that -q shows
-        line = f'  {word:<10} {name:<{self.run.width}}  {_detail(result)}'.rstrip()
+        line = Text.assemble('  ', (f'{word:<10}', ACTION_STYLES.get(result.action, 'dim')),
+                             f' {name:<{self.run.width}}  ', _detail(result))
+        line.rstrip()
         if result.action not in SILENT:
-            line += move_text(result.origin, result.place, always=result.action is Action.MOVE)
-        logger.log(level, '%s', line, extra={'plain': True})
+            line.append_text(move_text(result.origin, result.place, always=result.action is Action.MOVE))
+        say(line, level=level)
         for warning in result.warnings:
             logger.warning('%s: %s', result.key, warning)
 
@@ -165,12 +187,13 @@ class Reporter:
         report = self.run.report = event.run.report
         if report is None:
             return
-        counts = [f'{number} {"to " if report.planned_only and action in DOING else ""}'
-                  f'{(action.value if report.planned_only and action in DOING else WORDS[action]).lower()}'
+        counts = [Text(f'{number} {"to " if report.planned_only and action in DOING else ""}'
+                       f'{(action.value if report.planned_only and action in DOING else WORDS[action]).lower()}',
+                       ACTION_STYLES.get(action, 'dim'))
                   for action in Action if (number := report.count(action))]
-        logger.info('%s: %s%s', event.seed, 'checked    ' if report.planned_only else 'processed  ',
-                    ', '.join([*(['stopped'] if report.stopped else []), *(counts or ['there are no DATs']),
-                               self.run.lap()]))
+        say((event.seed, SEED), ': ', 'checked    ' if report.planned_only else 'processed  ',
+            _list([Text('stopped' if report.stopped else '', 'yellow'),
+                   *(counts or [Text('there are no DATs', 'dim')]), Text(self.run.lap(), 'dim')]))
 
     def totals(self, seeds: list[str]) -> None:
         """Show a table of the seeds that ran."""
@@ -187,10 +210,13 @@ class Reporter:
         rows.append(('Total', '', *map(str, sums), _time(sum(self.done[one].seconds for one in seeds
                                                              if one in self.done))))
         widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
-        for row in rows:
-            logger.info('%s', '  '.join(
-                text.ljust(width) if number < 2 else text.rjust(width)  # noqa: PLR2004 - the two columns of text
-                for number, (text, width) in enumerate(zip(row, widths, strict=True))).rstrip())
+        for number, row in enumerate(rows):
+            line = Text('  ').join(
+                Text(text.ljust(width) if column < 2 else text.rjust(width),  # noqa: PLR2004 - the two of text
+                     'bold' if number in (0, len(rows) - 1) else _cell_style(column, text))
+                for column, (text, width) in enumerate(zip(row, widths, strict=True)))
+            line.rstrip()
+            say(line)
 
 
 @dataclass
@@ -242,32 +268,52 @@ def _short(text: str, width: int) -> str:
     return text if len(text) <= width else f'{text[:max(width - 1, 0)]}…'
 
 
-def _detail(result: events.DatResult) -> str:
+def _list(parts: list[Text]) -> Text:
+    return Text(', ').join(part for part in parts if part.plain)
+
+
+def _cell_style(column: int, text: str) -> str:
+    """Return the style of a cell in the table of the seeds; a zero is dim."""
+    if column == 0:
+        return SEED
+    if column == 1:
+        return FETCH_STYLES.get(text, 'dim')
+    actions = list(COLUMNS.values())
+    if text in ('0', '-') or column - 2 >= len(actions):
+        return 'dim'
+    return ACTION_STYLES.get(actions[column - 2][0], '')
+
+
+def _detail(result: events.DatResult) -> Text:
     """Return what changed: the version, the place, or why."""
     action, (old, new) = result.action, result.versions
     if action is Action.UPDATE:
-        parts = [f'{old} → {new}' if old and new and old != new else result.reason]
+        parts = [_change(old, new) if old and new and old != new else Text(result.reason)]
     elif action is Action.MOVE:
         parts = []
     elif action is Action.CREATE:
-        parts = [_folder(result.place or '')]
+        parts = [Text(_folder(result.place or ''), 'dim')]
     else:
-        parts = [result.reason]
+        parts = [Text(result.reason)]
     if result.merged and result.merged.removed:
-        parts.append(f'{len(result.merged.removed)} roms and {result.merged.games} games removed')
-    return ', '.join(filter(None, parts))
+        parts.append(Text(f'{len(result.merged.removed)} roms and {result.merged.games} games removed', 'yellow'))
+    return _list(parts)
 
 
-def move_text(old: str | None, new: str | None, *, always: bool = True) -> str:
+def _change(old: str, new: str) -> Text:
+    return Text.assemble((old, OLD), ' → ', (new, NEW))
+
+
+def move_text(old: str | None, new: str | None, *, always: bool = True) -> Text:
     """Return one more line, with the old and the new place; the name of the file only if it changes too.
 
     ``always=False``: nothing if the folder is the same.
     """
     if not (old and new) or (_folder(old) == _folder(new) and not always):
-        return ''
+        return Text()
     if old.rpartition('/')[2] == new.rpartition('/')[2]:
         old, new = _folder(old) or '.', _folder(new) or '.'
-    return f'\n    {old} → {new}'
+    return Text('\n    ').append_text(_change(old, new))
 
 
 def _folder(place: str) -> str:

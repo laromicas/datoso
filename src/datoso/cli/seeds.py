@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 import typer
 from rich.markup import escape
+from rich.text import Text
 
 from datoso.api import Action, LockedError, SeedLoadError
+from datoso.api.report import SEED as SEED_STYLE
 from datoso.cli.options import (
     CONTEXT,
     GLOBALS,
@@ -227,7 +229,7 @@ def show_details(session: Session, definition: SeedDefinition) -> None:
                          ('Description', definition.description),
                          ('Download', session.app.paths.downloads / (definition.folder or definition.name)),
                          ('Records', len(session.app.records.all(definition.name)))):
-        session.out.print(f'{label + ":":<13}{value}', markup=False, soft_wrap=True)
+        session.out.print(Text.assemble((f'{label + ":":<13}', SEED_STYLE), str(value)), soft_wrap=True)
 
 
 @seed_app.command('installed')
@@ -236,10 +238,10 @@ def installed(session: Session) -> None:
     """List the installed seeds."""
     for name in session.app.seeds.names():
         try:
-            text = session.app.seeds.load(name).description
+            text = Text(session.app.seeds.load(name).description)
         except SeedLoadError as exc:
-            text = f'(broken) {exc}'
-        session.out.print(f'{name:<20}{text}', markup=False, no_wrap=True, overflow='ellipsis')
+            text = Text(f'(broken) {exc}', 'red')
+        session.out.print(Text.assemble((f'{name:<20}', SEED_STYLE), text), no_wrap=True, overflow='ellipsis')
 
 
 @seed_app.command('details')

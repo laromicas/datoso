@@ -11,6 +11,7 @@ from rich.console import Console
 from datoso.api import Action, events
 from datoso.api.report import _time
 from datoso.cli.output import ConsoleReporter, set_up_logging
+from datoso.cli.session import Session
 
 
 @pytest.fixture
@@ -98,3 +99,37 @@ def test_lines(screen):
                  'error: x: the download is not complete: half', 'warning: from a library', 'x: fetched    0 s'):
         assert part in text()
     assert 'not shown' not in text()
+
+
+@pytest.fixture
+def colors(monkeypatch, tmp_path):
+    """Return a function that shows some events: what the console and the log file got."""
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    monkeypatch.delenv('NO_COLOR', raising=False)
+
+    def show(*, terminal, no_color=False):
+        listeners, text = {}, io.StringIO()
+        text.isatty = lambda: terminal
+        monkeypatch.setattr('sys.stderr', text)
+        console = Session(no_color=no_color).err
+        reporter = ConsoleReporter(SimpleNamespace(on=listeners.__setitem__), console, live=False)
+        set_up_logging(console, logging.INFO, tmp_path / 'log')
+        reporter.result(events.DatResult('x:A', Action.MOVE, 'why', 'S/a.dat', 'T/a.dat'))
+        reporter.result(events.DatResult('x:B', Action.ERROR, 'no file'))
+        logging.getLogger('datoso').warning('careful')
+        set_up_logging(Console(stderr=True), logging.INFO)
+        return text.getvalue(), (tmp_path / 'log').read_text()
+    return show
+
+
+def test_colors_are_only_for_a_terminal(colors, monkeypatch):
+    """Not for cron, a pipe, the log file, --no-color or NO_COLOR; the text is the same."""
+    shown, log = colors(terminal=True)
+    assert ('\x1b[35mMoved' in shown, '\x1b[32mT' in shown, '\x1b[1;31mFailed' in shown, '\x1b' in log) == (
+        True, True, True, False)
+    plain = re.sub(r'\x1b\[[0-9;]*m', '', shown)
+    assert plain == '  Moved      A\n    S → T\n  Failed     x:B  no file\nwarning: careful\n'
+    assert colors(terminal=False)[0] == plain
+    assert colors(terminal=True, no_color=True)[0] == plain
+    monkeypatch.setenv('NO_COLOR', '1')
+    assert colors(terminal=True)[0] == plain
