@@ -180,13 +180,18 @@ class Planner:
                     items.append(Item(dat.seed, dat.name, Plan(Action.SKIP, f'ReleaseMode is {mode}'), found=dat.found))
                     continue
                 other = records.get(dat.key)
-                if other and compare(other.stamp, dat.stamp) is Order.OLDER:
-                    dat, other = other, dat  # noqa: PLW2901 - the newest stays
+                order = compare(other.stamp, dat.stamp) if other else None
+                if order is Order.OLDER or (order is Order.EQUAL and self._is_placed(other)):
+                    dat, other = other, dat  # noqa: PLW2901 - the newest stays, or the one in the DatRoot
                 if other:
                     items.append(Item(other.seed, other.key[1], Plan(
                         Action.SKIP, f'{dat.found.path.name} is the same DAT and is used'), found=other.found))
                 records[dat.key] = dat
         return list(records.values())
+
+    def _is_placed(self, dat: _Named) -> bool:
+        record = self.store.get(*dat.key)
+        return record is not None and dat.found.path.name == record.placement.file
 
     # ------------------------------------------------------------------ one DAT
 
