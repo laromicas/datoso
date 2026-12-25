@@ -34,7 +34,7 @@ dynamic = ["version"]
 all = [
     "datoso-seed-eggman>=2.0.0b3,<3",
     "datoso-seed-enhanced>=2.0.0b4,<3",
-    "datoso-seed-fbneo>=2.0.0b3,<3",
+    "datoso-seed-fbneo>=2.0.0b4,<3",
     "datoso-seed-lostlevel>=2.0.0b3,<3",
     "datoso-seed-nointro>=2.0.0b4,<3",
     "datoso-seed-pleasuredome>=2.0.0b3,<3",
@@ -45,7 +45,7 @@ all = [
     ]
 eggman = [ "datoso-seed-eggman>=2.0.0b3,<3" ]
 enhanced = [ "datoso-seed-enhanced>=2.0.0b4,<3" ]
-fbneo = [ "datoso-seed-fbneo>=2.0.0b3,<3" ]
+fbneo = [ "datoso-seed-fbneo>=2.0.0b4,<3" ]
 lostlevel = [ "datoso-seed-lostlevel>=2.0.0b3,<3" ]
 nointro = [ "datoso-seed-nointro>=2.0.0b4,<3" ]
 pleasuredome = [ "datoso-seed-pleasuredome>=2.0.0b3,<3" ]
