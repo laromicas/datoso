@@ -259,7 +259,7 @@ def _detail(result: events.DatResult) -> str:
 
 
 def move_text(old: str | None, new: str | None, *, always: bool = True) -> str:
-    """Return two more lines, the old place over the new one; the name of the file only if it changes too.
+    """Return one more line, with the old and the new place; the name of the file only if it changes too.
 
     ``always=False``: nothing if the folder is the same.
     """
@@ -267,7 +267,7 @@ def move_text(old: str | None, new: str | None, *, always: bool = True) -> str:
         return ''
     if old.rpartition('/')[2] == new.rpartition('/')[2]:
         old, new = _folder(old) or '.', _folder(new) or '.'
-    return f'\n{" " * 15}{old}\n{" " * 13}→ {new}'
+    return f'\n    {old} → {new}'
 
 
 def _folder(place: str) -> str:

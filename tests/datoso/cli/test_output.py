@@ -69,9 +69,9 @@ def test_threads_share_the_live_lines(screen):
 @pytest.mark.parametrize(('result', 'line'), [
     (events.DatResult('x:A', Action.UPDATE, 'newer', 'S/a.dat', 'S/b.dat', versions=('1', '2')), 'Updated    A  1 → 2'),
     (events.DatResult('x:A', Action.UPDATE, 'changed', 'S/a.dat', 'T/a.dat'),
-     'Updated    A  changed\n               S\n             → T'),
-    (events.DatResult('x:A', Action.MOVE, 'why', 'S/a.dat', 'S/b.dat'), 'Moved      A\n               S/a.dat\n             → S/b.dat'),
-    (events.DatResult('x:A', Action.MOVE, 'why', 'S/a.dat', 'T/a.dat'), 'Moved      A\n               S\n             → T'),
+     'Updated    A  changed\n    S → T'),
+    (events.DatResult('x:A', Action.MOVE, 'why', 'S/a.dat', 'S/b.dat'), 'Moved      A\n    S/a.dat → S/b.dat'),
+    (events.DatResult('x:A', Action.MOVE, 'why', 'S/a.dat', 'T/a.dat'), 'Moved      A\n    S → T'),
     (events.DatResult('x:A', Action.CREATE, place='S/a.dat', merged=SimpleNamespace(removed=[1, 2], games=1)),
      'Created    A  S, 2 roms and 1 games removed'),
     (events.DatResult('x:A', Action.ERROR, 'no file', 'S/a.dat', 'S/a.dat'), 'Failed     x:A  no file'),
