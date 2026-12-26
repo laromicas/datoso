@@ -3,11 +3,12 @@ import json
 import signal
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
-from datoso.api import Datoso, Plugin, events
+from datoso.api import Datoso, Plugin, discovery, events
 from datoso.cli import session as session_module
 from datoso.errors import SeedFetchError
 from datoso.seed import SeedOption
@@ -121,6 +122,22 @@ def test_a_wrong_regular_expression(cli, monkeypatch):
     assert (code, 'SeedIgnoreRegEx is not a regular expression' in err) == (4, True)
     code, out, _ = cli('--help')
     assert (code, 'Seeds' in out) == (0, True)
+
+
+def test_all_with_workers(work, cli):
+    def fetch(name):
+        def fetch(ctx):
+            (ctx.folder() / f'{name}.dat').write_text(dat_text(name))
+        return fetch
+    cli.changes['fetch'] = fetch('One')
+    cli.points[discovery.SEEDS].append(
+        Point('y', lambda: replace(work.definition(), name='y', fetch=fetch('Two'))))
+    code, _, err = cli('all', '-f', '-p', '-w', '2', '-e', 'broken')
+    assert (code, sorted(work.tree())) == (0, ['One/One.dat', 'Two/Two.dat'])
+    assert [line.split()[0] for line in err.splitlines()[-4:]] == ['Seed', 'x', 'y', 'Total']
+    code, _, err = cli('all', '-f', '-w', '2')
+    assert (code, 'Seeds with errors: broken' in err) == (1, True)
+    assert cli('all', '-f', '-w', '0')[0] == 4
 
 
 def test_ctrl_c_stops_after_the_dat(work, cli, monkeypatch):

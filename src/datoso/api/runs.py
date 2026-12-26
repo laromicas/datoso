@@ -12,6 +12,7 @@ from datoso.api.events import (
     Exported,
     FetchFinished,
     PlanReady,
+    ProcessStarted,
     Progress,
     RunFinished,
     RunStarted,
@@ -64,13 +65,19 @@ class SeedRun:
         return max(codes, default=0)
 
 
+class FetchStopped(BaseException):
+    """The user stopped a fetch of another thread. As KeyboardInterrupt, a seed must not take it as a failed file."""
+
+
 class Runner:
     """One run of one seed."""
 
     def __init__(self, app: Datoso, definition: SeedDefinition, options: RunOptions,
-                 stop: Callable[[], bool] = lambda: False) -> None:
-        """``stop`` is asked before each DAT."""
+                 stop: Callable[[], bool] = lambda: False, *,
+                 stop_fetch: Callable[[], bool] = lambda: False) -> None:
+        """``stop`` is asked before each DAT, ``stop_fetch`` at each progress of a download."""
         self.app, self.definition, self.options, self.stop = app, definition, options, stop
+        self.stop_fetch = stop_fetch
         self.seed, self.send = definition.name, app.events.send
 
     @property
@@ -80,10 +87,18 @@ class Runner:
 
     def run(self) -> SeedRun:
         """Fetch, then process (or only plan)."""
-        options, fetched, report = self.options, None, None
-        self.send(RunStarted(self.seed, options.fetch, options.process))
-        if options.fetch:
-            fetched = self._fetch()
+        return self.finish(self.fetch())
+
+    def fetch(self) -> FetchResult | None:
+        """Do the first part, if it is wanted; it can be in another thread."""
+        if self.stop_fetch():
+            raise FetchStopped
+        self.send(RunStarted(self.seed, self.options.fetch, self.options.process))
+        return self._fetch() if self.options.fetch else None
+
+    def finish(self, fetched: FetchResult | None) -> SeedRun:
+        """Do the second part: process, or only plan."""
+        options, report = self.options, None
         failed = fetched is not None and fetched.result == 'failed'
         if not failed or (options.process and options.process_anyway):
             report = self._process(dry_run=options.dry_run or not options.process)
@@ -103,6 +118,8 @@ class Runner:
         return result
 
     def _progress(self, step: FetchProgress) -> None:
+        if self.stop_fetch():
+            raise FetchStopped
         self.send(Progress(self.seed, step.label, step.done, step.total, step.is_file, step.finished,
                            step.state))
 
@@ -119,6 +136,7 @@ class Runner:
 
     def _process(self, *, dry_run: bool) -> RunReport:
         total, done = 0, 0
+        self.send(ProcessStarted(self.seed))
 
         def on_plan(plan: list[DatResult]) -> None:
             nonlocal total

@@ -84,16 +84,32 @@ class ConsoleReporter(Reporter):
         super().__init__(app)
         self.console, self.wanted = console, live
         self.live: Live | None = None
+        self.held = False  # a question is on the screen
         app.on(events.Migrated, lambda event: show_migration(event.migration))
 
     def changed(self) -> None:
         """Start and stop the live lines."""
-        if self.active and self.wanted and self.live is None:
+        show = self.active and self.wanted and not self.held
+        if show and self.live is None:
             self.live = Live(get_renderable=lambda: self.view(self.console.width), console=self.console, transient=True)
             self.live.start()
-        elif not self.active and self.live:
+        elif not show and self.live:
             self.live.stop()
             self.live = None
+
+    @contextlib.contextmanager
+    def paused(self) -> Iterator[None]:
+        """Hide the live lines while the user answers a question."""
+        self._hold(held=True)
+        try:
+            yield
+        finally:
+            self._hold(held=False)
+
+    def _hold(self, *, held: bool) -> None:
+        with self.lock:
+            self.held = held
+            self.changed()
 
 
 def show_migration(done: Migration) -> None:

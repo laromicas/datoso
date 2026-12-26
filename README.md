@@ -83,6 +83,7 @@ $ datoso all -f -p --exclude nointro       # Every installed seed but nointro (-
 $ datoso redump --process --overwrite      # Build every DAT again
 $ datoso redump --process --allow-older    # Also take a DAT that is older than the one in the DatRoot
 $ datoso redump --process --rename-mode auto   # A DAT with a new name keeps its settings and place, without asking
+$ datoso all --fetch --process --workers 4   # Fetch 4 seeds at the same time (PROCESS.SeedWorkers, default 1)
 $ datoso all --recalculate                 # Only move the DATs whose place changed (systems sheet, your settings)
 
 # The backups of the downloads

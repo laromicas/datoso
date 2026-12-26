@@ -230,10 +230,11 @@ class Store:
     def update_run(self, seed: str, key: str, value: dict) -> None:
         """Save ``runs.<seed>.<key>``, on the manifest as it is on disk now (other seeds may run at the same time)."""
         with FileLock(self.locks.folder / 'manifest.lock', 'the manifest'):
-            if self.manifest_path.is_file():
-                self.manifest = self._read_json(self.manifest_path)
-            self.manifest.setdefault('runs', {}).setdefault(seed, {})[key] = value
-            self.write_manifest()
+            # another thread can read the store again meanwhile: self.manifest changes only when all is written
+            manifest = self._read_json(self.manifest_path) if self.manifest_path.is_file() else self.manifest
+            manifest.setdefault('runs', {}).setdefault(seed, {})[key] = value
+            write_atomic(self.manifest_path, _dump(manifest | {'schema': SCHEMA}))
+            self.manifest = manifest
 
     def save_if_unchanged(self, record: Record, original: Record | None) -> None:
         """Save an edit only if the record on disk still equals ``original`` (decision 2d.2).

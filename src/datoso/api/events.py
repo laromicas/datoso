@@ -1,4 +1,7 @@
-"""What a run tells its listeners (O11 iv): in order, in the run's thread (``Progress`` also in download threads)."""
+"""What a run tells its listeners (O11 iv): in order, in the run's thread (``Progress`` also in download threads).
+
+With several fetches at the same time, the events of a fetch come in its own thread.
+"""
 from __future__ import annotations
 
 import logging
@@ -35,6 +38,33 @@ class RunFinished:
 
     seed: str
     run: SeedRun
+
+
+@dataclass(frozen=True)
+class ProcessStarted:
+    """The DATs of a seed are read; ``PlanReady`` comes after it."""
+
+    seed: str
+
+
+@dataclass(frozen=True)
+class SeedsStarted:
+    """Several seeds begin, with fetches at the same time: their events come mixed."""
+
+    seeds: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SeedsFinished:
+    """The seeds of ``SeedsStarted`` ended, or were stopped."""
+
+
+@dataclass(frozen=True)
+class RunFailed:
+    """One of the seeds of ``SeedsStarted`` could not run (it is locked, or broken)."""
+
+    seed: str
+    error: str
 
 
 @dataclass(frozen=True)
@@ -130,6 +160,6 @@ class Events:
 
 
 __all__ = [
-    'Action', 'ChildrenMarked', 'DatResult', 'Events', 'Exported', 'FetchFinished', 'Migrated', 'PlanReady', 'Progress',
-    'RunFinished', 'RunStarted', 'Warned',
+    'Action', 'ChildrenMarked', 'DatResult', 'Events', 'Exported', 'FetchFinished', 'Migrated', 'PlanReady',
+    'ProcessStarted', 'Progress', 'RunFailed', 'RunFinished', 'RunStarted', 'SeedsFinished', 'SeedsStarted', 'Warned',
 ]

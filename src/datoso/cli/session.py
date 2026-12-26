@@ -1,6 +1,7 @@
 """One use of the command line: its global flags, its settings and its application."""
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import signal
@@ -21,7 +22,7 @@ from datoso.settings import Settings, load_settings
 from datoso.settings.paths import Paths
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterator, Sequence
     from types import FrameType
 
     from datoso.api import SeedRun
@@ -101,6 +102,16 @@ class Session:
         finally:
             self.reporter.stop()
 
+    def run_many(self, seeds: Sequence[str], **options: Any) -> Iterator[tuple[str, SeedRun | Exception]]:  # noqa: ANN401
+        """Run several seeds; with fetches at the same time, a hook prints its lines between the others."""
+        if self.app.settings.integer('PROCESS', 'SeedWorkers', 1) > 1:
+            options['on_output'] = lambda line: logger.info('  %s', line)
+        with contextlib.closing(self.app.run_many(seeds, lambda: self.stopped, **options)) as runs:
+            try:
+                yield from runs
+            finally:
+                self.reporter.stop()
+
     # ------------------------------------------------------------------ Ctrl-C
 
     def _catch_stop(self, event: events.PlanReady) -> None:
@@ -146,6 +157,10 @@ class Session:
         return self._ask if self.terminal else None
 
     def _ask(self, question: MoveQuestion | RenameQuestion) -> bool:
+        with self.reporter.paused():
+            return self._answer(question)
+
+    def _answer(self, question: MoveQuestion | RenameQuestion) -> bool:
         if isinstance(question, RenameQuestion):
             return typer.confirm(question.text, default=question.certain, err=True)
         self.show_list([Text(key).append_text(move_text(old, new)) for key, old, new in question.moves])

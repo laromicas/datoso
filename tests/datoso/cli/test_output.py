@@ -59,6 +59,37 @@ def test_live_lines(screen):
     assert reporter.live is None
 
 
+def test_a_line_for_each_seed(screen):
+    reporter, send, text = screen
+    mega, report = 1024 * 1024, SimpleNamespace(planned_only=False, stopped=False, results=[], count=lambda _one: 0)
+    send(events.SeedsStarted(('x', 'y', 'z')))
+    assert (rows(reporter), bool(reporter.live)) == ([['x', 'Waiting'], ['y', 'Waiting'], ['z', 'Waiting']], True)
+    for seed in 'xy':
+        send(events.RunStarted(seed, fetch=True, process=True))
+    send(events.Progress('x', 'Opening', 1, 3))
+    for name in ('a', 'b'):  # the files of a seed share its line, and may have the same name in another seed
+        send(events.Progress('y', name, mega, 2 * mega, is_file=True, state='Downloading'))
+    send(events.RunFailed('z', 'it is locked'))
+    assert rows(reporter) == [['x', 'Fetching', 'Opening'], ['y', 'Downloading'], ['z', 'Failed', '0', 's']]
+    send(events.Progress('y', 'a', 2 * mega, 2 * mega, is_file=True, finished=True, state='Done'))
+    send(events.FetchFinished('x', SimpleNamespace(result='ok', changed=True, coverage=SimpleNamespace(failed={}))))
+    assert rows(reporter)[:2] == [['x', 'Fetched'], ['y', 'Downloading', '1', 'files,', '2.0', 'MB']]
+    send(events.ProcessStarted('x'))
+    send(events.PlanReady('x', (), only_plan=False))
+    send(events.Progress('x', 'x:One', 1, 2, state='Processing'))
+    assert rows(reporter)[0] == ['x', 'Processing', '1', '/', '2']
+    send(events.RunFinished('x', SimpleNamespace(report=report, exit_code=0)))
+    assert rows(reporter)[0][:2] == ['x', 'Done']
+    with reporter.paused():
+        send(events.Progress('y', 'b', mega, 2 * mega, is_file=True, state='Downloading'))
+        assert reporter.live is None
+    assert reporter.live
+    send(events.RunFinished('y', SimpleNamespace(report=None, exit_code=2)))
+    assert rows(reporter)[1][:2] == ['y', 'Failed']
+    send(events.SeedsFinished())
+    assert (rows(reporter), reporter.live, 'x: fetched' in text()) == ([], None, True)
+
+
 def test_threads_share_the_live_lines(screen):
     reporter, send, _ = screen
     with ThreadPoolExecutor(20) as pool:

@@ -19,6 +19,7 @@ from datoso.api.overview import SeedStatus, overview
 from datoso.api.recalculate import Recalculation, recalculate
 from datoso.api.records import Records
 from datoso.api.runs import Runner, RunOptions, SeedRun
+from datoso.api.together import one_by_one, together
 from datoso.domain.plan import Action
 from datoso.features.importer import Imported, import_datroot
 from datoso.features.merge import Merge, Merged, edits_for, index_of
@@ -123,6 +124,19 @@ class Datoso:
     def run(self, seed: str, stop: Callable[[], bool] = lambda: False, **options: Any) -> SeedRun:  # noqa: ANN401
         """Run one seed; ``options`` are the ones of ``RunOptions``. With no ``process`` it only plans."""
         return Runner(self, self.seeds.load(seed), RunOptions(**options), stop).run()
+
+    def run_many(self, seeds: Iterable[str], stop: Callable[[], bool] = lambda: False, *, workers: int | None = None,
+                 **options: Any) -> Iterator[tuple[str, SeedRun | Exception]]:  # noqa: ANN401
+        """Run several seeds; yield each one when it ends, with what it did or its error (which stops no other).
+
+        ``workers``: how many are fetched at the same time (``None``: ``PROCESS.SeedWorkers``). The DATs are processed
+        in this thread, one seed at a time. With several, ``ask`` and ``stop`` must allow the events of other seeds.
+        """
+        seeds = list(seeds)
+        workers = min(len(seeds), self.settings.integer('PROCESS', 'SeedWorkers', 1) if workers is None else workers)
+        if workers > 1 and options.get('fetch'):
+            return together(self, seeds, workers, stop, options)
+        return one_by_one(self, seeds, stop, options)
 
     def chosen(self, only: Iterable[str] = (), exclude: Iterable[str] = ()) -> list[str]:
         """Return the seeds of ``datoso all``: the ones in ``only``, else all that the settings do not skip."""
