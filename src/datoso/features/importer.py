@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from datoso.store.records import Location, Record
 
 logger = logging.getLogger(__name__)
+NOT_PLACED = ('disabled', 'owned_by')  # datoso has no file for them: one in the DatRoot is the user's
 
 
 @dataclass(frozen=True)
@@ -30,7 +31,7 @@ class Imported:
     """What was done with one DAT of the DatRoot."""
 
     place: str
-    result: str  # imported, known, unknown (no rule matches), skipped (not a DAT), error
+    result: str  # imported, known, unknown (no rule matches), skipped (not a DAT, or a disabled record), error
     key: str | None = None  # seed:name
     reason: str = ''
 
@@ -112,6 +113,8 @@ class Importer:
         record = self._placed_here(planner.record(
             planner.name(found), hash_files(original) if original else None, target=place), found, place)
         other = self.store.get(record.seed, record.name)
+        if other and other.status in NOT_PLACED:
+            return Imported(str(found.path), 'skipped', record.key, f'its record is {other.status}'), found.path
         if other and (taken := self.datroot.path(other.placement)) and taken.exists():
             if taken.samefile(found.path):  # the disk ignores case, and the folder has another one
                 return Imported(str(found.path), 'known', record.key), found.path

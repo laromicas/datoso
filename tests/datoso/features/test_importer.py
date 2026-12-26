@@ -108,3 +108,18 @@ def test_an_ignore_that_finds_nothing_is_a_warning(importing, caplog):
     importing.place(One__one=dat_text('One'))
     assert importing.imports(ignore=['one', 'nothing']) == {}
     assert ('--ignore nothing' in caplog.text, '--ignore one' in caplog.text) == (True, False)
+
+
+@pytest.mark.parametrize('status', ['disabled', 'owned_by'])
+def test_the_file_of_a_disabled_record_is_left_alone(importing, status):
+    """The next process must not remove a DAT that the user put there."""
+    importing.dats(one=dat_text('One'))
+    importing.run()
+    record = importing.store.get('x', 'One')
+    (importing.root / 'One/one.dat').unlink()
+    settings = replace(record.settings, status=status, owner='x:Two' if status == 'owned_by' else None)
+    importing.store.save(replace(record, settings=settings, placement=type(record.placement)()))
+    importing.place(One__mine=dat_text('One'))
+    assert importing.imports() == {'One/mine.dat': 'skipped'}
+    importing.run()
+    assert list(importing.tree()) == ['One/mine.dat']
