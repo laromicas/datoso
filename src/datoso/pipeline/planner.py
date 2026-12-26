@@ -144,7 +144,7 @@ class Planner:
             return not (ignore and re.match(ignore, str(path)))
         named, errors = [], []
         for source in self.definition.sources_for(self.context.settings):
-            for found in find(source, self.dats, wanted):
+            for found in find(source, self.dats, wanted) if source.process else ():
                 try:
                     named.append(self.name(found))
                 except Exception as exc:  # noqa: BLE001 - whatever a namer raises, the other DATs go on

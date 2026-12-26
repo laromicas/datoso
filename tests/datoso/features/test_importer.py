@@ -1,4 +1,6 @@
 """The import of a DatRoot: records are written, files never move."""
+from dataclasses import replace
+
 import pytest
 
 from datoso.features.importer import import_datroot
@@ -78,3 +80,15 @@ def test_a_rule_with_an_unknown_source(importing):
     importing.more = {'rules': ({**RULE, 'source': 'no'},)}
     importing.place(One__one=dat_text('One'))
     assert importing.imports() == {'One/one.dat': 'error'}
+
+
+def test_the_folder_of_a_recursive_source(importing):
+    """A DAT where its folder puts it keeps a calculated place; one in another place keeps that one."""
+    importing.source = Source('set', lambda info, ctx: replace(
+        namer(info, ctx), suffixes=tuple(info.folder.split('/')) if info.folder else ()), recursive=True)
+    importing.place(One__a__b__one=dat_text('One'), Far__two=dat_text('Two'), Three__three=dat_text('Three'))
+    assert set(importing.imports().values()) == {'imported'}
+    paths = {name: importing.store.get('x', name).settings.path for name in ('One', 'Two', 'Three')}
+    assert paths == {'One': None, 'Two': 'Far', 'Three': None}
+    importing.dats(set__a__b__one=dat_text('One'), set__c__two=dat_text('Two'), set__three=dat_text('Three'))
+    assert set(importing.run().values()) == {'Unchanged'}

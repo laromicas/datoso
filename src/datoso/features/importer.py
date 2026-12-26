@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from datoso.dats import DatReadError, detect_format, read_header
@@ -94,6 +95,8 @@ class Importer:
             return Imported(str(path), 'unknown', reason='no seed rule matches'), path
         found = self._found(path, self._source(planner, rule), rule)
         place = self.datroot.location(found.path)
+        if found.source.recursive:
+            found = self._in_folder(found, planner, place)
         original = self.datroot.originals(place)
         record = self._placed_here(planner.record(
             planner.name(found), hash_files(original) if original else None, target=place), found, place)
@@ -123,6 +126,16 @@ class Importer:
             msg = f'{path.name} is in no folder of its own'
             raise SeedProcessError(msg)
         return Found(source, root, folder_files(root, source.folder_files))
+
+    @staticmethod
+    def _in_folder(found: Found, planner: Planner, place: Location) -> Found:
+        """Return the DAT with the folder of its source that gives the place where it is, if there is one."""
+        parts = PurePosixPath(place.path or '').parts
+        for start in range(len(parts), -1, -1):
+            one = replace(found, folder='/'.join(parts[start:]))
+            if planner.record(planner.name(one), None, target=place).calculated.path == place.path:
+                return one
+        return found
 
     @staticmethod
     def _placed_here(record: Record, found: Found, place: Location) -> Record:
