@@ -1,3 +1,30 @@
+release 2.0.0b8
+- New: datoso all --workers N (PROCESS.SeedWorkers, default 1) runs several seeds at the same time, with a line for each
+  one
+- New: the help and seed installed mark the seeds that datoso all skips; seed details says it too
+- Fixed: two datoso that ran at the same time could put two DATs in the same place, miss the records of a new seed, or
+  undo the mark of a DAT that must be built again
+- Fixed: a DAT whose date changed its format between two releases could be taken for an older one; all the common formats
+  are read, and a date that can not be compared updates the DAT with a warning
+- Fixed: import gave a DAT of the DatRoot to a disabled record, and the next process removed the file
+- Fixed: a wrong PROCESS.SeedIgnoreRegEx is a clear error
+- Changed: Switch goes to Nintendo Switch, as in 1.x
+- Seeds: Source(recursive=True) reads the DATs in sub-folders, Source(process=False) leaves its DATs alone
+- API: Datoso.run_many
+
+release 2.0.0b7
+- Colors on a terminal, one meaning each; a move shows its two places
+- Dates with the day first are read; of two files with the same date the placed one stays
+- Systems sheet: the folder Discs only for Audio CD, not for 3DO, Sega Nu, PC Engine CD and CD-i
+
+release 2.0.0b6
+- datoso alone opens the full-screen program, if datoso_plugin_browser is installed
+- Seeds: ctx.permanent, a folder of the seed that stays between fetches
+
+release 2.0.0b5
+- The output of a fetch and a process is like the one of docker pull
+- New: PROCESS.SkipSeeds, the seeds that datoso all skips
+
 release 2.0.0b4
 - Fixed: the extras (datoso[all], datoso[redump]...) of 2.0.0b3 could not be installed
 - New: config --unset SECTION.OPTION removes a setting from the file; config --clean removes the ones that datoso does

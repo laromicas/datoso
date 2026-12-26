@@ -8,18 +8,19 @@
 
 # Datoso
 
-Datoso (DAT Organizer and SOrter) is a WIP Python command line tool to download and organize your Dat Roms.
-As today the tool supports dat-omatic, redump, and pleasuredome dats.
+Datoso (DAT Organizer and SOrter) is a Python command line tool to download and organize your DAT files.
+Each source of DATs (No-Intro, Redump, PleasureDome, FinalBurn Neo...) is a [seed](#seeds-available), a package of its own.
 It merges all the dats in a tree folder structure thought to use with Emulators rather than dats.
 The dat file format must be compatible with [ROMVault](https://www.romvault.com/).
 
 # Features
 
-- It can download updated dats from different sources (dat-omatic, redump, and pleasuredome)
+- It can download updated dats from [many sources](#seeds-available), [several at the same time](#several-seeds-at-the-same-time)
 - It can process dats to generate a folder structure compatible with emulators
 - It can deduplicate dats
 - It can import dats from existing RomVault
 - It can mark MIA roms
+- It has a full-screen program for the terminal, with [datoso_plugin_browser](https://github.com/laromicas/datoso_plugin_browser)
 
 
 ## Installation
@@ -51,20 +52,21 @@ pip install datoso_seed_SEED_NAME
 pip install datoso_seed_nointro
 
 ```
-### Seeds available:
-- fbneo (Final Burn Neo)
-- nointro (No-Intro Datomatic)
-- redump (Redump)
-- pleasuredome (Pleasuredome)
-- tdc (Total DOS Collection)
-- vpinmame (Visual Pinball)
-- whdload (WHDLoad)
-- eggman (Eggman Teknoparrot, ALLs.net)
-- md_enhanced (Mega Drive Enhanced) (deprecated)
-- sfc_enhancedcolors (Super Famicom Enhanced Colors) (deprecated)
-- sfc_msu1 (Super Famicom MSU1) (deprecated)
-- sfc_speedhacks (Super Famicom Speed Hacks) (deprecated)
-- translatedenglish (Translated English) (deprecated)
+### Seeds available
+
+| Seed | DATs |
+|---|---|
+| `nointro` | No-Intro, the daily pack of Datomatic |
+| `redump` | Redump: discs, BIOS, cue, gdi and sbi files |
+| `pleasuredome` | PleasureDome: MAME, HBMAME, fruit machines and more |
+| `fbneo` | FinalBurn Neo |
+| `eggman` | Eggman's collections: TeknoParrot, Arcade Repository, eXo, GoodTools and more |
+| `lostlevel` | Lost Level Archive: homebrew, hacks, translations, prototypes |
+| `tdc` | Total DOS Collection |
+| `vpinmame` | Visual PinMAME |
+| `enhanced` | Enhanced ROMs: MSU-1, MD+, enhanced colors, speed hacks |
+| `translatedenglish` | Translated-English |
+| `private` | No-Intro private DATs (not in `datoso[all]`) |
 
 
 ## Usage
@@ -83,7 +85,7 @@ $ datoso all -f -p --exclude nointro       # Every installed seed but nointro (-
 $ datoso redump --process --overwrite      # Build every DAT again
 $ datoso redump --process --allow-older    # Also take a DAT that is older than the one in the DatRoot
 $ datoso redump --process --rename-mode auto   # A DAT with a new name keeps its settings and place, without asking
-$ datoso all --fetch --process --workers 4   # Run 4 seeds at the same time (PROCESS.SeedWorkers, default 1)
+$ datoso all -f -p --workers 2             # Run 2 seeds at the same time
 $ datoso all --recalculate                 # Only move the DATs whose place changed (systems sheet, your settings)
 
 # The backups of the downloads
@@ -92,7 +94,7 @@ $ datoso redump --backup-export 2026-12-01 dats.zip   # One zip with the downloa
 $ datoso redump --fetch --redownload                  # Download again what the backup already has
 
 # Seeds
-$ datoso seed installed
+$ datoso seed installed                        # (not in "all"): datoso all skips it
 $ datoso seed details <seed>
 $ datoso seed forget <seed> [--remove-files]   # Remove its records (and its DATs from the DatRoot)
 
@@ -128,7 +130,31 @@ comes from) work before or after every command. `--install-completion` installs 
 **Follow-up:** when `settings.automerge` or `settings.parent` change, the DAT must be built again: `--follow-up now` does
 it, `--follow-up next` leaves it for the next `--process`. A DAT that is in the DatRoot needs one of them.
 
-**Ctrl-C** stops after the current DAT; a second one stops at once.
+**Ctrl-C** stops after the current DAT; a second one stops at once. During a fetch it stops the fetch, and the last download
+stays.
+
+### Several seeds at the same time
+
+`datoso all` runs one seed after another. With `--workers N` (`-w N`) it runs N of them at the same time, with a line for
+each one:
+
+```
+ fbneo      Done                                 1 s
+ nointro    Downloading ━━━━━━━━━╺━━━━━━━━━━━━━━ 10 files, 40.0 MB
+ redump     Processing  ━━━━━━━━━━━━━━━━╺━━━━━━━ 74 / 108
+ tdc        Waiting
+```
+
+To do it always (also in the full-screen program): `datoso config --set PROCESS.SeedWorkers 2`.
+
+- The result is the same as one after another, and a seed that fails does not stop the others.
+- It helps most with slow sites and slow disks. The total time can not be less than the time of the slowest seed.
+- Each seed also downloads several files at the same time (`DOWNLOAD.Workers`), so 4 seeds can be 40 downloads.
+
+### Seeds that `datoso all` skips
+
+`datoso config --set PROCESS.SkipSeeds vpinmame,tdc` leaves these seeds out of `datoso all`. `datoso --help` and
+`datoso seed installed` mark them with `(not in "all")`. They still run with `datoso <seed>` and `datoso all --only <seed>`.
 
 | Exit code | Meaning |
 |---|---|
@@ -149,7 +175,7 @@ datoso 1.4, rename `datoso.json.schema1.bak` to `datoso.json` and remove the fol
 - `--set` and `--unset` of automerge or parents need `--follow-up now` or `--follow-up next`.
 - `datoso deduper` does not change a `seed:name` in place: use `settings.parent`, or `--output`.
 - `--actions` and `dat --mark-mias` do not exist any more, and `datoso dat` prints a table (the screen to browse and
-  edit comes back as a plugin).
+  edit is now the package `datoso_plugin_browser`).
 - Environment variables are `DATOSO_SECTION__OPTION` (`DATOSO_PATHS__DATPATH`). The old form still works, with a warning.
 
 ## Where datoso keeps its files
