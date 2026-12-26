@@ -18,7 +18,8 @@ if TYPE_CHECKING:
 def _info(entry: Mapping[str, Any]) -> DatInfo:
     header = {key: value for key, value in entry['header'].items() if value is not None}
     if entry.get('kind') != 'folder':
-        return DatInfo(header.get('name'), header.get('description'), header, Path(entry['file']))
+        return DatInfo(header.get('name'), header.get('description'), header, Path(entry['file']),
+                       folder=entry.get('folder', ''))
     members = tuple(_info({'kind': 'file', **member}) for member in entry.get('members', ()))
     return DatInfo(Path(entry['file']).name, None, {}, Path(entry['file']), 'folder', members)
 

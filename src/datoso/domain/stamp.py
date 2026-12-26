@@ -7,6 +7,7 @@ parts by letter; no part is ignored. Any other text is unknown.
 from __future__ import annotations
 
 import re
+from contextlib import suppress
 from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -14,10 +15,15 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from datoso.store.records import Stamp
 
-DATE = re.compile(r'(\d{4})-(\d{2})-(\d{2})(?:[ _T](\d{2})[-:](\d{2})[-:](\d{2}))?')
-DAY_FIRST = re.compile(r'(\d{2})-(\d{2})-(\d{4})')
-COMPACT = re.compile(r'(\d{4})(\d{2})(\d{2})(?:-(\d{2})(\d{2})(\d{2}))?')
-LONG = re.compile(r'(?:[A-Za-z]+, *)?([A-Za-z]+) +(\d{1,2}), *(\d{4})(?:[ @]+(\d{2}):(\d{2})(?::(\d{2}))?)?')
+TIME = r'(?:[ _T@]+(?P<H>\d{2})[-:.](?P<M>\d{2})(?:[-:.](?P<S>\d{2}))?)?'
+WEEKDAY = r'(?:[A-Za-z]+, *)?'
+DATES = tuple(re.compile(pattern) for pattern in (
+    r'(?P<y>\d{4})(?P<m>\d{2})(?P<d>\d{2})(?:-(?P<H>\d{2})(?P<M>\d{2})(?P<S>\d{2}))?',  # 20260304-102030
+    r'(?P<y>\d{4})(?P<sep>[-/._])(?P<m>\d{1,2})(?P=sep)(?P<d>\d{1,2})' + TIME,  # 2026-03-04
+    r'(?P<d>\d{1,2})(?P<sep>[-/._])(?P<m>\d{1,2})(?P=sep)(?P<y>\d{4})' + TIME,  # 04-03-2026
+    WEEKDAY + r'(?P<m>[A-Za-z]{3,9})\.? +(?P<d>\d{1,2}),? *(?P<y>\d{4})' + TIME,  # March 4, 2026
+    WEEKDAY + r'(?P<d>\d{1,2})[ -](?P<m>[A-Za-z]{3,9})\.?,?[ -](?P<y>\d{4})' + TIME,  # 4 March 2026
+))
 MONTHS = ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec')
 RELEASE = re.compile(r'#\d+(?:\s*\+\s*[A-Za-z]+\d+)*')
 RELEASE_PART = re.compile(r'(#|[A-Za-z]+)(\d+)')
@@ -34,23 +40,25 @@ class Order(StrEnum):
 
 
 def parse_date(text: str | None, date_format: str | None = None) -> datetime | None:
-    """Read a date in the formats DATs use (or in ``date_format``, for a seed that declares one)."""
+    """Read a date in any format DATs use (first in ``date_format``, for a seed that declares one).
+
+    A numeric date with the year at the end has the day first, unless that is not possible (``02/25/2024``).
+    """
     text = (text or '').strip()
-    try:
-        if date_format:
+    if date_format:
+        with suppress(ValueError):  # a new release can use another format
             return datetime.strptime(text, date_format)  # noqa: DTZ007 - DAT dates have no time zone
-        if match := DATE.fullmatch(text) or COMPACT.fullmatch(text):
-            return datetime(*(int(part) for part in match.groups() if part is not None))  # noqa: DTZ001
-        if match := DAY_FIRST.fullmatch(text):
-            day, month, year = (int(part) for part in match.groups())
-            return datetime(year, month, day)  # noqa: DTZ001
-        if match := LONG.fullmatch(text):
-            month, day, year, *time = match.groups()
-            number = MONTHS.index(month[:3].lower()) + 1
-            return datetime(int(year), number, int(day), *(int(part) for part in time if part))  # noqa: DTZ001
+    match = next(filter(None, (pattern.fullmatch(text) for pattern in DATES)), None)
+    if match is None:
+        return None
+    try:
+        year, month, day = int(match['y']), match['m'], int(match['d'])
+        month = int(month) if month.isdigit() else MONTHS.index(month[:3].lower()) + 1
+        if month > 12 and match.start('d') < match.start('m'):  # noqa: PLR2004 - 02/25/2024
+            day, month = month, day
+        return datetime(year, month, day, *(int(match[part] or 0) for part in 'HMS'))  # noqa: DTZ001
     except ValueError:  # 2026-13-40, or a word that is not a month
         return None
-    return None
 
 
 def parse_release(text: str | None) -> dict[str, int] | None:
@@ -66,8 +74,8 @@ def parse_version(text: str | None) -> tuple[int, ...] | None:
     text = (text or '').strip()
     if PLACEHOLDER.fullmatch(text) or RELEASE.fullmatch(text):
         return None
-    if DAY_FIRST.fullmatch(text) and (date := parse_date(text)):  # a version that is a date
-        return date.year, date.month, date.day
+    if date := parse_date(text):
+        return date.timetuple()[:6]
     numbers = tuple(int(number) for number in re.findall(r'\d+', text))
     return numbers or None
 
@@ -98,6 +106,7 @@ def compare(old: Stamp, new: Stamp, date_format: str | None = None) -> Order:
     old_version, new_version = parse_version(old.version), parse_version(new.version)
     if old_date and new_date and old_date != new_date:
         return _order(old_date, new_date)
-    if old_version and new_version:
+    mixed = bool(parse_date(old.version)) != bool(parse_date(new.version))  # a date and another number: no order
+    if old_version and new_version and not mixed:
         return _order(old_version, new_version)
     return Order.EQUAL if old_date and new_date else Order.UNKNOWN

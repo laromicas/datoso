@@ -11,6 +11,7 @@ from datoso.domain.plan import Action, Plan
 from datoso.errors import SeedProcessError
 from datoso.pipeline import DatResult, Item, Planner, RunReport
 from datoso.pipeline.run import Executor, planned
+from datoso.pipeline.sources import holds
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -32,17 +33,17 @@ class Recalculation:
         for error in errors:
             app.events.send(Warned(str(error)))
         self.planners = {one.name: Planner(one, app.work) for one in definitions}
-        self.sources = {
-            planner.dats / source.folder: (planner, source) for planner in self.planners.values()
-            for source in planner.definition.sources_for(planner.context.settings)}
+        self.sources = [(planner, source) for planner in self.planners.values()
+                        for source in planner.definition.sources_for(planner.context.settings)]
 
     def _source(self, record: Record) -> tuple[Planner, Source] | None:
         """Return the source a DAT came from; if its folder is not known, the one of its seed, if there is only one."""
-        found = self.sources.get(Path(record.source.file).parent) if record.source.file else None
+        path = Path(record.source.file) if record.source.file else None
+        found = next((one for one in self.sources if holds(one[1], one[0].dats, path)), None) if path else None
         if found or record.seed not in self.planners:
             return found
         kinds = {(source.systems_key, source.resolve, source.discs, source.copy_contents): (planner, source)
-                 for planner, source in self.sources.values() if planner.seed == record.seed}
+                 for planner, source in self.sources if planner.seed == record.seed}
         return next(iter(kinds.values())) if len(kinds) == 1 else None
 
     def items(self, seed: str) -> list[Item]:

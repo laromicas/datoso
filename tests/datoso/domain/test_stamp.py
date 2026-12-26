@@ -13,7 +13,8 @@ from datoso.store.records import Stamp
     ('20261208', datetime(2026, 12, 8)),
     ('25-02-2024', datetime(2024, 2, 25)),
     ('03-09-2022', datetime(2022, 9, 3)),
-    ('02-25-2024', None),
+    ('02-25-2024', datetime(2024, 2, 25)),
+    ('32-01-2024', None),
     ('20250115-113934', datetime(2025, 1, 15, 11, 39, 34)),
     ('2024-05-01 05-24-00', datetime(2024, 5, 1, 5, 24)),
     ('2024-05-01 05:24:00', datetime(2024, 5, 1, 5, 24)),
@@ -70,6 +71,34 @@ def test_compare(old, new, order):
 ])
 def test_a_date_with_the_day_first(old, new, order):
     assert compare(d(old, version=old), d(new, version=new)) is order
+
+
+STYLES = ('2026-03-04', '04-03-2026', '20260304', '2026/03/04', '2026.03.04', '04/03/2026', '04.03.2026', '4-3-2026',
+          '2026-3-4', '2026_03_04', 'March 4, 2026', '4 March 2026', '04 Mar 2026', '04-Mar-2026')
+TIMED = ('2026-03-04 10-20-30', '20260304-102030', '2026-03-04T10:20:30', '04-03-2026 10:20:30', '04/03/2026 10:20:30')
+
+
+@pytest.mark.parametrize('styles', [STYLES, TIMED])
+def test_the_format_can_change_between_two_releases(styles):
+    assert len({parse_date(style) for style in styles}) == 1
+    older, newer = '2025-12-31', '31-12-2026'
+    for style in styles:
+        for date, version in ((style, style), (style, None), (None, style)):
+            assert compare(d(older, version=older), Stamp(date, version)) in (Order.NEWER, Order.UNKNOWN)
+            now = Stamp(date, version)
+            assert [compare(Stamp(date and older, version and older), now), compare(now, Stamp(date and older,
+                    version and older)), compare(now, Stamp(date and newer, version and newer))] == [
+                Order.NEWER, Order.OLDER, Order.NEWER]
+
+
+@pytest.mark.parametrize(('old', 'new'), [('2025-12-31', 'the 4th of 3/2026'), ('week 9 of 2026', '2025-12-31'),
+                                          ('0.282', '2026-03-04'), ('2026-03-04', '0.283')])
+def test_a_date_that_can_not_be_read_is_not_a_guess(old, new):
+    assert compare(d(old, version=old), d(new, version=new)) is Order.UNKNOWN
+
+
+def test_a_declared_format_can_change_too():
+    assert parse_date('03/04/2026', '%m/%d/%Y') == parse_date('2026-03-04', '%m/%d/%Y') == datetime(2026, 3, 4)
 
 
 DATED, RELEASE = d('20261217-063752'), d('#3452 + z1757')

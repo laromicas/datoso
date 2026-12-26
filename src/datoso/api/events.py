@@ -1,9 +1,14 @@
-"""What a run tells its listeners (O11 iv): in order, in the run's thread (``Progress`` also in download threads)."""
+"""What a run tells its listeners (O11 iv): in order, in the run's thread (``Progress`` also in download threads).
+
+When seeds run at the same time, the events of a seed come in its own thread. The listeners of the plugins are never
+called at the same time.
+"""
 from __future__ import annotations
 
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
+from threading import RLock
 from typing import TYPE_CHECKING, Any
 
 from datoso.domain.plan import Action
@@ -35,6 +40,33 @@ class RunFinished:
 
     seed: str
     run: SeedRun
+
+
+@dataclass(frozen=True)
+class ProcessStarted:
+    """The DATs of a seed are read; ``PlanReady`` comes after it."""
+
+    seed: str
+
+
+@dataclass(frozen=True)
+class SeedsStarted:
+    """Several seeds begin, some at the same time: their events come mixed."""
+
+    seeds: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SeedsFinished:
+    """The seeds of ``SeedsStarted`` ended, or were stopped."""
+
+
+@dataclass(frozen=True)
+class RunFailed:
+    """One of the seeds of ``SeedsStarted`` could not run (it is locked, or broken)."""
+
+    seed: str
+    error: str
 
 
 @dataclass(frozen=True)
@@ -107,6 +139,7 @@ class Events:
     def __init__(self) -> None:
         """Start with none."""
         self._listeners: dict[type, list[Callable[[Any], None]]] = defaultdict(list)
+        self.plugins = RLock()  # held while something of a plugin runs
 
     def on(self, event: type, listener: Callable[[Any], None], *, name: str | None = None) -> None:
         """Call ``listener`` with each ``event``; with ``name`` (a plugin), its errors do not stop the run."""
@@ -116,7 +149,8 @@ class Events:
 
         def guarded(value: object) -> None:
             try:
-                listener(value)
+                with self.plugins:
+                    listener(value)
             except Exception as exc:
                 logger.debug('%s', name, exc_info=exc)
                 if event is not Warned:
@@ -130,6 +164,6 @@ class Events:
 
 
 __all__ = [
-    'Action', 'ChildrenMarked', 'DatResult', 'Events', 'Exported', 'FetchFinished', 'Migrated', 'PlanReady', 'Progress',
-    'RunFinished', 'RunStarted', 'Warned',
+    'Action', 'ChildrenMarked', 'DatResult', 'Events', 'Exported', 'FetchFinished', 'Migrated', 'PlanReady',
+    'ProcessStarted', 'Progress', 'RunFailed', 'RunFinished', 'RunStarted', 'SeedsFinished', 'SeedsStarted', 'Warned',
 ]

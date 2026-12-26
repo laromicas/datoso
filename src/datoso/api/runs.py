@@ -12,6 +12,7 @@ from datoso.api.events import (
     Exported,
     FetchFinished,
     PlanReady,
+    ProcessStarted,
     Progress,
     RunFinished,
     RunStarted,
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
 
     from datoso.api.app import Datoso
     from datoso.fetch.download import FetchProgress
+    from datoso.pipeline import Workspace
     from datoso.pipeline.missing import RenameQuestion
     from datoso.seed import SeedDefinition
 
@@ -64,12 +66,17 @@ class SeedRun:
         return max(codes, default=0)
 
 
+class RunStopped(BaseException):
+    """The user stopped a run of another thread. As KeyboardInterrupt, a seed must not take it as a failed file."""
+
+
 class Runner:
     """One run of one seed."""
 
     def __init__(self, app: Datoso, definition: SeedDefinition, options: RunOptions,
-                 stop: Callable[[], bool] = lambda: False) -> None:
-        """``stop`` is asked before each DAT."""
+                 stop: Callable[[], bool] = lambda: False, work: Workspace | None = None) -> None:
+        """``stop`` is asked before each DAT; in a thread with its own ``work``, also at each progress of a download."""
+        self.work, self.stop_fetch = work or app.work, stop if work else lambda: False
         self.app, self.definition, self.options, self.stop = app, definition, options, stop
         self.seed, self.send = definition.name, app.events.send
 
@@ -93,8 +100,8 @@ class Runner:
 
     def _fetch(self) -> FetchResult:
         app, options = self.app, self.options
-        with app.locked(self.seed, wait=options.wait, timeout=options.timeout):
-            result = run_fetch(self.definition, app.settings, app.store, app.paths.downloads, self._progress,
+        with app.locked(self.seed, wait=options.wait, timeout=options.timeout, locks=self.work.store.locks):
+            result = run_fetch(self.definition, app.settings, self.work.store, app.paths.downloads, self._progress,
                                redownload=options.redownload)
             self.send(FetchFinished(self.seed, result))
             if result.result != 'failed':
@@ -103,6 +110,8 @@ class Runner:
         return result
 
     def _progress(self, step: FetchProgress) -> None:
+        if self.stop_fetch():
+            raise RunStopped
         self.send(Progress(self.seed, step.label, step.done, step.total, step.is_file, step.finished,
                            step.state))
 
@@ -119,6 +128,7 @@ class Runner:
 
     def _process(self, *, dry_run: bool) -> RunReport:
         total, done = 0, 0
+        self.send(ProcessStarted(self.seed))
 
         def on_plan(plan: list[DatResult]) -> None:
             nonlocal total
@@ -134,7 +144,7 @@ class Runner:
                                    state='Processing'))
         options = self.options
         report = process_seed(
-            self.definition, self.app.work, dat_filter=options.dat_filter, dry_run=dry_run,
+            self.definition, self.work, dat_filter=options.dat_filter, dry_run=dry_run,
             allow_older=options.allow_older, wait=options.wait, timeout=options.timeout, on_plan=on_plan,
             on_result=on_result, stop=self.stop, transforms=self.app.transforms, ask=options.ask)
         if report.marked:

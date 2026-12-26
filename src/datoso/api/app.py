@@ -5,6 +5,7 @@ import contextlib
 import json
 import re
 import shutil
+from dataclasses import replace
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -13,12 +14,13 @@ import requests
 
 from datoso.api.discovery import Plugin, Seeds, installed_plugins
 from datoso.api.doctor import Problem, examine
-from datoso.api.errors import DatosoError, QueryError, SeedLoadError
+from datoso.api.errors import DatosoError, QueryError, SeedLoadError, SettingsError
 from datoso.api.events import DatResult, Events, Migrated, RunFinished, Warned
 from datoso.api.overview import SeedStatus, overview
 from datoso.api.recalculate import Recalculation, recalculate
 from datoso.api.records import Records
 from datoso.api.runs import Runner, RunOptions, SeedRun
+from datoso.api.together import one_by_one, together
 from datoso.domain.plan import Action
 from datoso.features.importer import Imported, import_datroot
 from datoso.features.merge import Merge, Merged, edits_for, index_of
@@ -41,6 +43,7 @@ if TYPE_CHECKING:
 
     from datoso.fetch.run import FetchResult
     from datoso.pipeline import RunReport
+    from datoso.store.locks import Locks
 
 MIAS = 'mia.json'
 REFERENCES = {'systems': (SYSTEMS, 'SystemsUrl', list), 'mia': (MIAS, 'GoogleSheetMIAUrl', dict)}
@@ -72,7 +75,12 @@ class Datoso:
     @property
     def transforms(self) -> tuple[Callable[[Path, str], None], ...]:
         """What the plugins do to a built DAT file."""
-        return tuple(plugin.transform for plugin in self.plugins if plugin.transform)
+        def alone(transform: Callable[[Path, str], None]) -> Callable[[Path, str], None]:
+            def run(path: Path, key: str) -> None:
+                with self.events.plugins:
+                    transform(path, key)
+            return run
+        return tuple(alone(plugin.transform) for plugin in self.plugins if plugin.transform)
 
     # ------------------------------------------------------------------ the store
 
@@ -106,10 +114,21 @@ class Datoso:
             self.events.send(Warned(str(error)))
         return migrate(definitions, self._workspace(store), self.paths.database, dry_run=dry_run)
 
+    def own_work(self) -> Workspace:
+        """Return what a run needs in its own thread: a store that no other thread reads or writes.
+
+        The caller holds ``datoso.lock`` for it.
+        """
+        store = Store(self.paths.store).load()
+        store.locks.store_held = True
+        return replace(self.work, store=store)
+
     @contextlib.contextmanager
-    def locked(self, seed: str, *, wait: bool = True, timeout: float | None = None) -> Iterator[None]:
-        """Hold the locks of a run of ``seed``."""
-        shared, own = self.store.locks.store(shared=True), self.store.locks.seed(seed)
+    def locked(self, seed: str, *, wait: bool = True, timeout: float | None = None,
+               locks: Locks | None = None) -> Iterator[None]:
+        """Hold the locks of a run of ``seed`` (``locks``: of its own store)."""
+        locks = locks or self.store.locks
+        shared, own = locks.store(shared=True), locks.seed(seed)
         try:
             shared.acquire(wait=wait, timeout=timeout)
             own.acquire(wait=wait, timeout=timeout)
@@ -124,6 +143,19 @@ class Datoso:
         """Run one seed; ``options`` are the ones of ``RunOptions``. With no ``process`` it only plans."""
         return Runner(self, self.seeds.load(seed), RunOptions(**options), stop).run()
 
+    def run_many(self, seeds: Iterable[str], stop: Callable[[], bool] = lambda: False, *, workers: int | None = None,
+                 **options: Any) -> Iterator[tuple[str, SeedRun | Exception]]:  # noqa: ANN401
+        """Run several seeds; yield each one when it ends, with what it did or its error (which stops no other).
+
+        ``workers``: how many run at the same time (``None``: ``PROCESS.SeedWorkers``). ``ask`` is always called in
+        this thread, one question at a time.
+        """
+        seeds = list(seeds)
+        workers = min(len(seeds), self.settings.integer('PROCESS', 'SeedWorkers', 1) if workers is None else workers)
+        if workers > 1:
+            return together(self, seeds, workers, stop, options)
+        return one_by_one(self, seeds, stop, options)
+
     def chosen(self, only: Iterable[str] = (), exclude: Iterable[str] = ()) -> list[str]:
         """Return the seeds of ``datoso all``: the ones in ``only``, else all that the settings do not skip."""
         only, exclude = set(only), set(exclude)
@@ -137,8 +169,12 @@ class Datoso:
         """Return the installed seeds that ``datoso all`` skips: ``PROCESS.SkipSeeds`` and ``SeedIgnoreRegEx``."""
         names = {name.strip().lower() for name in self.settings.get('PROCESS', 'SkipSeeds', '').split(',')}
         pattern = self.settings.get('PROCESS', 'SeedIgnoreRegEx')
-        return [name for name in self.seeds.names()
-                if name.lower() in names or (pattern and re.match(pattern, name))]
+        try:
+            return [name for name in self.seeds.names()
+                    if name.lower() in names or (pattern and re.match(pattern, name))]
+        except re.error as exc:
+            msg = f'PROCESS.SeedIgnoreRegEx is not a regular expression: {exc}'
+            raise SettingsError(msg) from exc
 
     def recalculate(self, seeds: Iterable[str], *, apply: bool | None = None,
                     ask: Callable[[Any], Any] | None = None) -> list[RunReport]:

@@ -56,6 +56,7 @@ RECALCULATE = [
     flag('yes', '-y', '--yes', text='With --recalculate: move without asking', panel='Process'),
 ]
 OVERWRITE = '--overwrite'
+SKIPPED = ('(not in "all") ', 'yellow')  # before the description of a seed that ``datoso all`` skips
 OVERWRITE_TEXT = 'Build again also the DATs that did not change'
 SEED = [
     *RUN, *RECALCULATE, flag('overwrite', '-o', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
@@ -71,6 +72,8 @@ SEED = [
 ]
 ALL = [
     *RUN, *RECALCULATE, flag('overwrite', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
+    param('workers', Annotated[int | None, typer.Option(
+        '-w', '--workers', min=1, help='How many seeds to run at the same time (PROCESS.SeedWorkers)')], None),
     param('exclude', Annotated[list[str] | None, typer.Option(
         '-e', '--exclude', callback=list_callback(), help='Not these seeds, repeat or comma list')], None),
     param('only', Annotated[list[str] | None, typer.Option(
@@ -190,24 +193,27 @@ def run_all(ctx: typer.Context, **values: Any) -> None:  # noqa: ANN401
     session = session_of(ctx, values)
     only, exclude = values.pop('only') or (), values.pop('exclude') or ()
     recalculate(session, lambda: session.app.chosen(only, exclude), values)
+    if workers := values.pop('workers'):
+        session.values['PROCESS', 'SeedWorkers'] = str(workers)
     options = run_options(session, values)
     if not only and (skipped := session.app.skipped()):
         logger.info('Skipped by the settings: %s', ', '.join(skipped))
     code, failed, ran = 0, [], []
-    for name in session.app.chosen(only, exclude):
+    names = session.app.chosen(only, exclude)
+    for name, outcome in session.run_many(names, **options):
         ran.append(name)
-        try:
-            result = session.run(name, **options).exit_code
-        except (LockedError, SeedLoadError) as exc:
-            logger.error('%s: %s', name, exc)
-            result = 3 if isinstance(exc, LockedError) else 1
+        if isinstance(outcome, LockedError | SeedLoadError):
+            logger.error('%s: %s', name, outcome)
+            result = 3 if isinstance(outcome, LockedError) else 1
+        elif isinstance(outcome, Exception):
+            raise outcome
+        else:
+            result = outcome.exit_code
         if result:
             failed.append(name)
         code = max(code, result)
-        if session.stopped:
-            code = max(code, 1)
-            break
-    session.reporter.totals(ran)
+    code = max(code, int(session.stopped))
+    session.reporter.totals([name for name in names if name in ran])
     if failed:
         logger.error('Seeds with errors: %s', ', '.join(failed))
     raise typer.Exit(code)
@@ -228,7 +234,8 @@ def show_details(session: Session, definition: SeedDefinition) -> None:
     for label, value in (('Name', definition.name), ('Version', definition.version),
                          ('Description', definition.description),
                          ('Download', session.app.paths.downloads / (definition.folder or definition.name)),
-                         ('Records', len(session.app.records.all(definition.name)))):
+                         ('Records', len(session.app.records.all(definition.name))),
+                         ('In "all"', 'no' if definition.name in session.app.skipped() else 'yes')):
         session.out.print(Text.assemble((f'{label + ":":<13}', SEED_STYLE), str(value)), soft_wrap=True)
 
 
@@ -236,11 +243,14 @@ def show_details(session: Session, definition: SeedDefinition) -> None:
 @command
 def installed(session: Session) -> None:
     """List the installed seeds."""
+    skipped = session.app.skipped()
     for name in session.app.seeds.names():
         try:
             text = Text(session.app.seeds.load(name).description)
         except SeedLoadError as exc:
             text = Text(f'(broken) {exc}', 'red')
+        if name in skipped:
+            text = Text.assemble(SKIPPED, text)
         session.out.print(Text.assemble((f'{name:<20}', SEED_STYLE), text), no_wrap=True, overflow='ellipsis')
 
 

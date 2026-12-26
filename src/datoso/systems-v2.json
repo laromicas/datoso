@@ -1884,16 +1884,16 @@
  },
  {
   "company": "Nintendo",
-  "system": "Switch",
+  "system": "Nintendo Switch",
   "system_type": "Console"
  },
  {
   "company": "Nintendo",
-  "system": "Nintendo Switch",
+  "system": "Switch",
   "system_type": "Console",
   "override": {
    "company": "Nintendo",
-   "system": "Switch"
+   "system": "Nintendo Switch"
   }
  },
  {

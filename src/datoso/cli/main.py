@@ -5,14 +5,16 @@ settings.
 """
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path  # noqa: TC003 - typer reads the annotations
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 from typer.core import TyperGroup
 
 from datoso import __app_name__, __version__
 from datoso.api import (
+    Datoso,
     DatosoError,
     FollowUpNeededError,
     LockedError,
@@ -29,9 +31,13 @@ from datoso.cli.config import config
 from datoso.cli.dat import dat
 from datoso.cli.options import CONTEXT, GLOBALS, command, exclusive, list_callback, param, session_of, with_params
 from datoso.cli.output import logger, show_migration, silent_console
-from datoso.cli.seeds import all_command, broken_command, named, seed_app, seed_command
+from datoso.cli.seeds import SKIPPED, all_command, broken_command, named, seed_app, seed_command
 from datoso.cli.session import Session  # noqa: TC001 - typer reads the annotations
 from datoso.errors import SeedError
+from datoso.settings import load_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 UsageError = typer.BadParameter.__bases__[0]
 FAILED, FETCH, LOCKED, USAGE = 1, 2, 3, 4
@@ -41,6 +47,8 @@ CODES = ((LockedError, LOCKED), ((SettingsError, SeedLoadError, QueryError, Foll
 
 class DatosoGroup(TyperGroup):
     """The commands of datoso, the plugins, and the seeds (a seed is loaded only when it is used)."""
+
+    skipped: Sequence[str] = ()  # known only while the help is shown
 
     def _others(self) -> dict[str, Any]:
         own = set(super().list_commands(None))  # type: ignore[arg-type]
@@ -62,9 +70,19 @@ class DatosoGroup(TyperGroup):
         if others.get(cmd_name) or cmd_name not in others:
             return others.get(cmd_name)
         try:
-            return seed_command(Seeds().load(cmd_name))
+            found = seed_command(Seeds().load(cmd_name))
         except SeedLoadError as exc:
-            return broken_command(cmd_name, exc)
+            found = broken_command(cmd_name, exc)
+        if cmd_name in self.skipped:
+            text, style = SKIPPED
+            found.short_help = f'[{style}]{text}[/{style}]{found.help}'
+        return found
+
+    def format_help(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+        """Show the help, with a mark on the seeds that ``datoso all`` skips."""
+        with contextlib.suppress(DatosoError, SettingsError, OSError):  # the help also works with wrong settings
+            self.skipped = Datoso(load_settings()).skipped()
+        super().format_help(*args, **kwargs)
 
     def make_context(self, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
         """Read the arguments; wrong usage has its own exit code."""
@@ -139,7 +157,8 @@ app.callback()(with_params([
 app.command('dat')(dat)
 app.command('config')(config)
 app.add_typer(seed_app, name='seed')
-app.command('all', help='Run every installed seed', rich_help_panel='Seeds')(all_command)
+app.command('all', help='Run every installed seed, but not the ones that PROCESS.SkipSeeds names',
+            rich_help_panel='Seeds')(all_command)
 
 
 @app.command('import')

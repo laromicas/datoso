@@ -147,6 +147,11 @@ class Store:
             self._records[seed] = self._read_seed(seed)
         return changed
 
+    def refresh_all(self) -> bool:
+        """Read again every seed file that another process wrote, also the new ones; return whether there is one."""
+        on_disk = {path.stem for path in (self.root / RECORDS).glob('*.json')}
+        return any([self.refresh(seed) for seed in sorted(on_disk | self._records.keys())])  # noqa: C419 - every one
+
     # ------------------------------------------------------------------ queries (in memory)
 
     def seeds(self) -> list[str]:
@@ -174,6 +179,19 @@ class Store:
             self.refresh(record.seed)
             self._records.setdefault(record.seed, {})[record.name] = record
             self.write_seed(record.seed)
+
+    def change(self, seed: str, name: str, edit: Callable[[Record], Record]) -> Record | None:
+        """Save what ``edit`` makes of a record as it is on disk now; return it (``None``: there is no record)."""
+        with self.locks.write(seed):
+            self.refresh(seed)
+            record = self.get(seed, name)
+            if record is None:
+                return None
+            changed = edit(record)
+            if changed is not record:
+                self._records[seed][name] = changed
+                self.write_seed(seed)
+            return changed
 
     def delete(self, seed: str, name: str) -> None:
         """Remove a record and write its seed file."""
@@ -230,10 +248,10 @@ class Store:
     def update_run(self, seed: str, key: str, value: dict) -> None:
         """Save ``runs.<seed>.<key>``, on the manifest as it is on disk now (other seeds may run at the same time)."""
         with FileLock(self.locks.folder / 'manifest.lock', 'the manifest'):
-            if self.manifest_path.is_file():
-                self.manifest = self._read_json(self.manifest_path)
-            self.manifest.setdefault('runs', {}).setdefault(seed, {})[key] = value
-            self.write_manifest()
+            manifest = self._read_json(self.manifest_path) if self.manifest_path.is_file() else self.manifest
+            manifest.setdefault('runs', {}).setdefault(seed, {})[key] = value
+            write_atomic(self.manifest_path, _dump(manifest | {'schema': SCHEMA}))
+            self.manifest = manifest
 
     def save_if_unchanged(self, record: Record, original: Record | None) -> None:
         """Save an edit only if the record on disk still equals ``original`` (decision 2d.2).

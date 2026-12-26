@@ -13,6 +13,7 @@ from datoso.domain.plan import Action, Plan
 from datoso.domain.rename import MODES, Candidate, best_first, normalized, same_names
 from datoso.features import rename
 from datoso.fetch.staging import Coverage
+from datoso.pipeline.sources import holds
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -68,8 +69,8 @@ class Missing:
         present = {item.key for item in self.items if item.found}
         coverage = Coverage(self.fetched.get('coverage', {}).get('folders'),
                             self.fetched.get('coverage', {}).get('failed', {}))
-        folders = {planner.dats / source.folder for source in planner.definition.sources_for(planner.context.settings)}
-        folders -= {item.found.path.parent for item in self.items
+        sources = [source for source in planner.definition.sources_for(planner.context.settings) if source.process]
+        unknown = {item.found.path.parent for item in self.items
                     if item.found and item.plan.action is Action.ERROR and item.name == item.found.path.name}
         ignore = planner.settings.get('PROCESS', 'DatIgnoreRegEx', seed=planner.seed)
 
@@ -79,7 +80,9 @@ class Missing:
             if not record.source.file:  # nobody knows its folder: only a fetch of everything says that it is gone
                 return record.seed == planner.seed and coverage.folders is None and not coverage.failed
             path = Path(record.source.file)
-            return path.parent in folders and not (ignore and re.match(ignore, str(path))) \
+            if path.parent in unknown or not any(holds(source, planner.dats, path) for source in sources):
+                return False
+            return not (ignore and re.match(ignore, str(path))) \
                 and coverage.brings(path.relative_to(planner.dats).as_posix(), record.name)
         return [record for record in planner.store.records() if is_missing(record)]
 

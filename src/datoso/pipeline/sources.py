@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from datoso.dats import DatReadError, detect_format, read_header
@@ -40,6 +40,7 @@ class Found:
     source: Source
     path: Path
     files: Files
+    folder: str = ''  # inside the source
 
     @property
     def is_folder(self) -> bool:
@@ -49,7 +50,7 @@ class Found:
     def info(self) -> DatInfo:
         """Read the headers: what the namer sees."""
         if not self.is_folder:
-            return _info(self.path, self.source.format)
+            return replace(_info(self.path, self.source.format), folder=self.folder)
         members = tuple(_info(path, self.source.format) for _, path in sorted(self.files.items())
                         if path.suffix.lower() in SUFFIXES)
         header = dict(self.source.header(self.path)) if self.source.header else {}  # its name is the folder's
@@ -80,14 +81,21 @@ def folder_files(folder: Path, patterns: tuple[str, ...]) -> Files:
             for path in sorted(folder.rglob(pattern)) if path.is_file()}
 
 
+def holds(source: Source, dats: Path, path: Path) -> bool:
+    """Whether a DAT of the download at ``path`` is of this source."""
+    folder = dats / source.folder
+    return path.parent == folder or (source.recursive and path.is_relative_to(folder))
+
+
 def find(source: Source, dats: Path, wanted: Callable[[Path], bool] = lambda _path: True) -> Iterator[Found]:
     """Yield the DATs of one source folder: its DAT files, or its sub-folders."""
     folder = dats / source.folder if source.folder else dats
-    for path in sorted(folder.iterdir()) if folder.is_dir() else []:
+    for path in sorted(folder.rglob('*') if source.recursive else folder.iterdir()) if folder.is_dir() else []:
         if not wanted(path):
             continue
         if source.kind == 'folder':
             if path.is_dir() and (files := folder_files(path, source.folder_files)):
                 yield Found(source, path, files)
         elif path.is_file() and path.suffix.lower() in SUFFIXES and not is_fix_dat(path):
-            yield Found(source, path, {'': path})
+            inside = path.parent.relative_to(folder)
+            yield Found(source, path, {'': path}, inside.as_posix() if inside.parts else '')

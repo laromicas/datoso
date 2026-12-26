@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from datoso.pipeline.sources import Files
 
 BAK, TMP, OLD = '.bak', '.datoso-tmp', '.datoso-old'
+TRIES = 10
 
 
 def _beside(path: Path, ending: str) -> Path:
@@ -32,6 +33,20 @@ def _clear(path: Path) -> None:
         shutil.rmtree(path)
     else:
         path.unlink(missing_ok=True)
+
+
+def _hold(temporary: Path, *, folder: bool = False) -> None:
+    """Make an empty file (or folder): another run removes the folders that are empty, also between two steps."""
+    _clear(temporary)
+    for left in reversed(range(TRIES)):
+        try:
+            temporary.parent.mkdir(parents=True, exist_ok=True)
+            (temporary.mkdir if folder else temporary.touch)()
+        except FileNotFoundError:
+            if not left:
+                raise
+        else:
+            return
 
 
 class DatRoot:
@@ -102,8 +117,8 @@ class DatRoot:
         if path is None:
             msg = 'the DAT has no place in the DatRoot'
             raise SeedProcessError(msg)
-        path.parent.mkdir(parents=True, exist_ok=True)
         temporary = _beside(path, TMP)
+        _hold(temporary, folder='' not in originals)
         try:
             if '' in originals:
                 self._place_file(originals[''], path, temporary, build, keep=keep)
@@ -135,7 +150,6 @@ class DatRoot:
         if path.exists() and not ours and not self._only(path, originals):
             msg = f'{path} exists and has files that are not of this DAT'
             raise SeedProcessError(msg)
-        _clear(temporary)
         for name, original in originals.items():
             target = temporary / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -165,10 +179,13 @@ class DatRoot:
         if not self.same(old, new) and (path.is_dir() or (origin.is_dir() and path.exists())):
             msg = f'{path} exists'
             raise SeedProcessError(msg)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if (bak := _beside(origin, BAK)).is_file():
-            shutil.move(bak, _beside(path, BAK))
-        shutil.move(origin, path)
+        _hold(_beside(path, TMP))
+        try:
+            if (bak := _beside(origin, BAK)).is_file():
+                shutil.move(bak, _beside(path, BAK))
+            shutil.move(origin, path)
+        finally:
+            _clear(_beside(path, TMP))
         self._remove_empty(origin.parent)
         return path
 
@@ -184,7 +201,10 @@ class DatRoot:
     def _remove_empty(self, folder: Path) -> None:
         while folder != self.root and folder.is_relative_to(self.root) and folder.is_dir() \
                 and not any(folder.iterdir()):
-            folder.rmdir()
+            try:
+                folder.rmdir()
+            except OSError:  # another run uses it since the check, or removed it
+                return
             folder = folder.parent
 
 

@@ -118,6 +118,20 @@ def test_two_files_with_the_same_date_the_placed_one_stays(work, placed):
     assert work.tree() == before
 
 
+@pytest.mark.parametrize(('first', 'second'), [
+    ('25-02-2024', '2024-03-01'), ('2024-02-25', '01-03-2024'), ('20240225', '1 March 2024')])
+def test_a_new_release_with_another_date_format(work, first, second):
+    old, new = dat_text('One', 'a', version=first), dat_text('One', 'b', version=second)
+    work.dats(one=old)
+    work.run()
+    work.dats(one=new)
+    assert work.run() == {'One': 'Update'}
+    assert (work.tree(), work.report.results[0].warnings) == ({'One/one.dat': new}, ())
+    work.dats(one=old)
+    assert work.run() == {'One': 'SkipOlder'}
+    assert work.tree() == {'One/one.dat': new}
+
+
 def test_release_mode_sees_the_dats_that_the_filter_hides(work):
     work.dats(dated=dat_text('One'), release=dat_text('One', 'ab', '#1'))
     assert work.run(dat_filter='release') == {'One': 'Skip'}
