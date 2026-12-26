@@ -13,7 +13,7 @@ import requests
 
 from datoso.api.discovery import Plugin, Seeds, installed_plugins
 from datoso.api.doctor import Problem, examine
-from datoso.api.errors import DatosoError, QueryError, SeedLoadError
+from datoso.api.errors import DatosoError, QueryError, SeedLoadError, SettingsError
 from datoso.api.events import DatResult, Events, Migrated, RunFinished, Warned
 from datoso.api.overview import SeedStatus, overview
 from datoso.api.recalculate import Recalculation, recalculate
@@ -137,8 +137,12 @@ class Datoso:
         """Return the installed seeds that ``datoso all`` skips: ``PROCESS.SkipSeeds`` and ``SeedIgnoreRegEx``."""
         names = {name.strip().lower() for name in self.settings.get('PROCESS', 'SkipSeeds', '').split(',')}
         pattern = self.settings.get('PROCESS', 'SeedIgnoreRegEx')
-        return [name for name in self.seeds.names()
-                if name.lower() in names or (pattern and re.match(pattern, name))]
+        try:
+            return [name for name in self.seeds.names()
+                    if name.lower() in names or (pattern and re.match(pattern, name))]
+        except re.error as exc:
+            msg = f'PROCESS.SeedIgnoreRegEx is not a regular expression: {exc}'
+            raise SettingsError(msg) from exc
 
     def recalculate(self, seeds: Iterable[str], *, apply: bool | None = None,
                     ask: Callable[[Any], Any] | None = None) -> list[RunReport]:

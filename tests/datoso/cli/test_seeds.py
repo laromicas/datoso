@@ -104,6 +104,25 @@ def test_all_skips_the_seeds_of_the_settings(work, cli, monkeypatch):
     assert (code, 'Skipped by' in err) == (1, False)
 
 
+def test_the_lists_mark_the_skipped_seeds(cli, monkeypatch):
+    mark = '(not in "all")'
+    assert mark not in cli('--help')[1] + cli('seed', 'installed')[1]
+    monkeypatch.setenv('DATOSO_PROCESS__SKIPSEEDS', 'x')
+    for args in (('--help',), ('seed', 'installed')):
+        marked = [line.strip('│ ').split()[0] for line in cli(*args)[1].splitlines() if mark in line]
+        assert marked == ['x']
+    assert mark not in cli('x', '--help')[1]
+    assert 'In "all":    no' in cli('seed', 'details', 'x')[1]
+
+
+def test_a_wrong_regular_expression(cli, monkeypatch):
+    monkeypatch.setenv('DATOSO_PROCESS__SEEDIGNOREREGEX', '(')
+    code, _, err = cli('seed', 'installed')
+    assert (code, 'SeedIgnoreRegEx is not a regular expression' in err) == (4, True)
+    code, out, _ = cli('--help')
+    assert (code, 'Seeds' in out) == (0, True)
+
+
 def test_ctrl_c_stops_after_the_dat(work, cli, monkeypatch):
     work.dats(one=dat_text('One'), two=dat_text('Two'))
     monkeypatch.setattr(session_module.Session, 'app', property(press_ctrl_c(session_module.Session.app)))

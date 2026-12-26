@@ -56,6 +56,7 @@ RECALCULATE = [
     flag('yes', '-y', '--yes', text='With --recalculate: move without asking', panel='Process'),
 ]
 OVERWRITE = '--overwrite'
+SKIPPED = ('(not in "all") ', 'yellow')  # before the description of a seed that ``datoso all`` skips
 OVERWRITE_TEXT = 'Build again also the DATs that did not change'
 SEED = [
     *RUN, *RECALCULATE, flag('overwrite', '-o', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
@@ -228,7 +229,8 @@ def show_details(session: Session, definition: SeedDefinition) -> None:
     for label, value in (('Name', definition.name), ('Version', definition.version),
                          ('Description', definition.description),
                          ('Download', session.app.paths.downloads / (definition.folder or definition.name)),
-                         ('Records', len(session.app.records.all(definition.name)))):
+                         ('Records', len(session.app.records.all(definition.name))),
+                         ('In "all"', 'no' if definition.name in session.app.skipped() else 'yes')):
         session.out.print(Text.assemble((f'{label + ":":<13}', SEED_STYLE), str(value)), soft_wrap=True)
 
 
@@ -236,11 +238,14 @@ def show_details(session: Session, definition: SeedDefinition) -> None:
 @command
 def installed(session: Session) -> None:
     """List the installed seeds."""
+    skipped = session.app.skipped()
     for name in session.app.seeds.names():
         try:
             text = Text(session.app.seeds.load(name).description)
         except SeedLoadError as exc:
             text = Text(f'(broken) {exc}', 'red')
+        if name in skipped:
+            text = Text.assemble(SKIPPED, text)
         session.out.print(Text.assemble((f'{name:<20}', SEED_STYLE), text), no_wrap=True, overflow='ellipsis')
 
 
