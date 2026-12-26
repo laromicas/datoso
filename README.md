@@ -40,6 +40,9 @@ pip install datoso
 # Install datoso with all official plugins (private is installed on its own: datoso[private])
 pip install datoso[all]
 
+# The 2.0 beta: say its version, because pip prefers the last stable one (1.4)
+pip install "datoso[all]>=2.0.0b8"
+
 # Install datoso with only one of the plugins
 pip install datoso[SEED_NAME]
 # e.g.
@@ -62,6 +65,7 @@ pip install datoso_seed_nointro
 | `fbneo` | FinalBurn Neo |
 | `eggman` | Eggman's collections: TeknoParrot, Arcade Repository, eXo, GoodTools and more |
 | `lostlevel` | Lost Level Archive: homebrew, hacks, translations, prototypes |
+| `mameredump` | MAME Redump: Redump discs as NKit RVZ and CHD |
 | `tdc` | Total DOS Collection |
 | `vpinmame` | Visual PinMAME |
 | `enhanced` | Enhanced ROMs: MSU-1, MD+, enhanced colors, speed hacks |

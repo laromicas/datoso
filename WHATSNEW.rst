@@ -1,3 +1,6 @@
+release 2.0.0b9
+- datoso[all] installs mameredump too; it also has its own extra, datoso[mameredump]
+
 release 2.0.0b8
 - New: datoso all --workers N (PROCESS.SeedWorkers, default 1) runs several seeds at the same time, with a line for each
   one
