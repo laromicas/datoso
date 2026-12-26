@@ -1,5 +1,7 @@
 """DATs that are not in the download any more: a new name, missing, vanished (decision 4, O5.v)."""
+from dataclasses import replace
 from datetime import date
+from pathlib import PurePosixPath
 
 import pytest
 from datoso.checker import CheckError
@@ -10,7 +12,7 @@ from datoso.fetch.staging import file_hashes
 from datoso.pipeline import missing
 from datoso.seed import NameParts, Source
 
-from tests.datoso.pipeline.conftest import dat_text
+from tests.datoso.pipeline.conftest import dat_text, namer
 
 
 AUTO = {'RenameMode': 'auto', 'AutoMergeEnabled': 'true', 'ParentMergeEnabled': 'true'}
@@ -358,3 +360,29 @@ def test_a_folder_dat_with_a_new_name(work):
     (work.downloads / 'x' / 'dats' / 'Set1').rmdir()
     assert work.run() == {'Set2': 'Rename'}
     assert [path.rsplit('/', 2)[-2:] for path in work.tree()] == [['Set2', 'a.dat'], ['Set2', 'c.dat']]
+
+
+def test_a_recursive_source_reads_its_sub_folders(work):
+    """The namer gets the folder of each DAT; one that is gone from a sub-folder is missing."""
+    def in_folder(info, ctx):
+        return replace(namer(info, ctx), suffixes=tuple(PurePosixPath(info.folder).parts))
+    work.source = Source('set', in_folder, recursive=True)
+    work.dats(set__top=dat_text('Top'), set__a__b__one=dat_text('One'), set__a__two=dat_text('Two', 'b'))
+    fetched(work, 'one')
+    assert work.run() == {'Top': 'Create', 'One': 'Create', 'Two': 'Create'}
+    assert list(work.tree()) == ['One/a/b/one.dat', 'Top/top.dat', 'Two/a/two.dat']
+    work.dats(set__top=dat_text('Top'), set__a__two=dat_text('Two', 'b'))
+    assert work.run() == {'Top': 'Unchanged', 'One': 'Missing', 'Two': 'Unchanged'}
+
+
+def test_a_source_that_is_not_processed_is_left_alone(work):
+    """Its DATs stay in the DatRoot, are not missing, and its new ones wait."""
+    work.source = Source('', namer)
+    work.dats(one=dat_text('One'))
+    fetched(work, 'one')
+    work.run()
+    work.source = replace(work.source, process=False)
+    work.dats(two=dat_text('Two'))
+    assert work.run() == {}
+    assert list(work.tree()) == ['One/one.dat']
+    assert not work.store.get('x', 'One').state.missing_runs

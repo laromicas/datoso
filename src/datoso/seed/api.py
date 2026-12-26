@@ -50,6 +50,7 @@ class DatInfo:
     file: Path = Path()
     format: str = 'xml'  # xml, clrmamepro, doscenter or folder
     members: tuple[DatInfo, ...] = ()  # folder DATs: the DATs inside
+    folder: str = ''  # recursive sources: its folder inside the source
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,8 @@ class Source:
     systems_key: str | None = None  # key of the sheet's extra_configs; None: the seed name
     resolve: bool = True  # False: skip the systems sheet
     discs: bool = False  # its DATs are discs: with ``AlwaysDiscs`` they always get a ``Discs`` folder
+    recursive: bool = False  # also the DAT files of its sub-folders (``DatInfo.folder``)
+    process: bool = True  # False: not now (the user did not choose it); its DATs stay and are not missing
 
 
 @dataclass(frozen=True)

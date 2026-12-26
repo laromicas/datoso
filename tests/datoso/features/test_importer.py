@@ -1,4 +1,6 @@
 """The import of a DatRoot: records are written, files never move."""
+from dataclasses import replace
+
 import pytest
 
 from datoso.features.importer import import_datroot
@@ -78,3 +80,46 @@ def test_a_rule_with_an_unknown_source(importing):
     importing.more = {'rules': ({**RULE, 'source': 'no'},)}
     importing.place(One__one=dat_text('One'))
     assert importing.imports() == {'One/one.dat': 'error'}
+
+
+def test_the_folder_of_a_recursive_source(importing):
+    """A DAT where its folder puts it keeps a calculated place; one in another place keeps that one."""
+    importing.source = Source('set', lambda info, ctx: replace(
+        namer(info, ctx), suffixes=tuple(info.folder.split('/')) if info.folder else ()), recursive=True)
+    importing.place(One__a__b__one=dat_text('One'), Far__two=dat_text('Two'), Three__three=dat_text('Three'))
+    assert set(importing.imports().values()) == {'imported'}
+    paths = {name: importing.store.get('x', name).settings.path for name in ('One', 'Two', 'Three')}
+    assert paths == {'One': None, 'Two': 'Far', 'Three': None}
+    importing.dats(set__a__b__one=dat_text('One'), set__c__two=dat_text('Two'), set__three=dat_text('Three'))
+    assert set(importing.run().values()) == {'Unchanged'}
+
+
+def test_a_folder_with_another_case_is_known(importing, monkeypatch):
+    """On a disk that ignores case, the record and the disk can have a different one."""
+    importing.dats(one=dat_text('One'))
+    importing.run()
+    importing.place(ONE__one=dat_text('One'))
+    assert importing.imports()['ONE/one.dat'] == 'error'
+    monkeypatch.setattr(type(importing.root), 'samefile', lambda one, other: str(one).lower() == str(other).lower())
+    assert importing.imports()['ONE/one.dat'] == 'known'
+
+
+def test_an_ignore_that_finds_nothing_is_a_warning(importing, caplog):
+    importing.place(One__one=dat_text('One'))
+    assert importing.imports(ignore=['one', 'nothing']) == {}
+    assert ('--ignore nothing' in caplog.text, '--ignore one' in caplog.text) == (True, False)
+
+
+@pytest.mark.parametrize('status', ['disabled', 'owned_by'])
+def test_the_file_of_a_disabled_record_is_left_alone(importing, status):
+    """The next process must not remove a DAT that the user put there."""
+    importing.dats(one=dat_text('One'))
+    importing.run()
+    record = importing.store.get('x', 'One')
+    (importing.root / 'One/one.dat').unlink()
+    settings = replace(record.settings, status=status, owner='x:Two' if status == 'owned_by' else None)
+    importing.store.save(replace(record, settings=settings, placement=type(record.placement)()))
+    importing.place(One__mine=dat_text('One'))
+    assert importing.imports() == {'One/mine.dat': 'skipped'}
+    importing.run()
+    assert list(importing.tree()) == ['One/mine.dat']

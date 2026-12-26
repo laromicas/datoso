@@ -18,7 +18,7 @@ from datoso.features.merge import Merge, Merged, edits_for, index_of
 from datoso.features.mia import Mias
 from datoso.pipeline.datroot import find_original
 from datoso.pipeline.planner import BUILDS, Planner
-from datoso.pipeline.sources import folder_files
+from datoso.pipeline.sources import folder_files, holds
 from datoso.store.records import Location, State
 
 if TYPE_CHECKING:
@@ -310,8 +310,8 @@ class Executor:
         """Whether the DAT's source marks MIA roms (a DAT that is not in the download: the source it came from)."""
         if item.found:
             return item.found.source.mia
-        folder = Path(item.after.source.file or '').parent
-        return any(source.mia and self.planner.dats / source.folder == folder
+        path = Path(item.after.source.file or '')
+        return any(source.mia and holds(source, self.planner.dats, path)
                    for source in self.planner.definition.sources_for(self.planner.context.settings))
 
     def _originals(self, item: Item) -> Files:

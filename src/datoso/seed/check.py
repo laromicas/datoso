@@ -23,6 +23,8 @@ def definition_problems(seed: Any, settings: Settings) -> list[str]:  # noqa: AN
         problems.append('it has no source')
     twice = sorted({folder for folder in folders if folders.count(folder) > 1})
     problems += [f'two sources have the folder {folder!r}' for folder in twice]
+    problems += [f'the source {source.folder!r} has folder DATs, so it can not be recursive'
+                 for source in sources if source.recursive and source.kind == 'folder']
     for number, rule in enumerate(seed.rules, 1):
         name = rule.get('name') or f'number {number}'
         if not (conditions := rule.get('rules') or ([rule] if 'key' in rule else [])):

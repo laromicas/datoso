@@ -48,6 +48,9 @@ def test_check_definition():
         'rule one: it has no condition', 'rule number 2: a condition has no key',
         "rule number 2: no source has the folder 'b'"]
     assert check_definition(SeedDefinition('x', 'x', 'X', '1', fetch=None, sources=())) == ['it has no source']
+    both = Source('a', namer, kind='folder', recursive=True)
+    assert check_definition(SeedDefinition('x', 'x', 'X', '1', fetch=None, sources=(both,))) == [
+        "the source 'a' has folder DATs, so it can not be recursive"]
 
 
 def test_golden(tmp_path):
