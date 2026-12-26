@@ -92,3 +92,19 @@ def test_the_folder_of_a_recursive_source(importing):
     assert paths == {'One': None, 'Two': 'Far', 'Three': None}
     importing.dats(set__a__b__one=dat_text('One'), set__c__two=dat_text('Two'), set__three=dat_text('Three'))
     assert set(importing.run().values()) == {'Unchanged'}
+
+
+def test_a_folder_with_another_case_is_known(importing, monkeypatch):
+    """On a disk that ignores case, the record and the disk can have a different one."""
+    importing.dats(one=dat_text('One'))
+    importing.run()
+    importing.place(ONE__one=dat_text('One'))
+    assert importing.imports()['ONE/one.dat'] == 'error'
+    monkeypatch.setattr(type(importing.root), 'samefile', lambda one, other: str(one).lower() == str(other).lower())
+    assert importing.imports()['ONE/one.dat'] == 'known'
+
+
+def test_an_ignore_that_finds_nothing_is_a_warning(importing, caplog):
+    importing.place(One__one=dat_text('One'))
+    assert importing.imports(ignore=['one', 'nothing']) == {}
+    assert ('--ignore nothing' in caplog.text, '--ignore one' in caplog.text) == (True, False)
