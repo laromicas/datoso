@@ -73,6 +73,16 @@ class RunReport:
         return int(any(result.action in (Action.ERROR, Action.CONFLICT) for result in self.results))
 
 
+def _is_placed(record: Record) -> bool:
+    return record.status == 'enabled' and bool(record.placement.file)
+
+
+def _to_rebuild(record: Record) -> Record:
+    if record.state.reprocess or not _is_placed(record):
+        return record
+    return replace(record, state=replace(record.state, reprocess=True))
+
+
 def _text(place: Location) -> str | None:
     return f'{place.path}/{place.file}' if place.path is not None and place.file else None
 
@@ -217,31 +227,39 @@ class Executor:
                                 placement=Location(), state=State()))
         self.owners.remove(old)
         self.renamed[old.key] = new.key
-        for seed in self.store.seeds():
-            self.store.refresh(seed)
+        self.store.refresh_all()
         for record in list(self.store.records()):
-            if (changed := self._follow(record)) is not record:
-                self.store.save(changed)
+            if self._follow(record) is not record:
+                self.store.change(record.seed, record.name, self._follow)
 
     def _missing(self, item: Item) -> DatResult:
         """Save how long a DAT is missing, on its record as it is now."""
-        self.store.refresh(item.seed)
-        current = self.store.get(item.seed, item.name)
-        if current and current.status == 'enabled':
+        def edit(current: Record) -> Record:
+            if current.status != 'enabled':
+                return current
             state = replace(current.state, missing_runs=item.after.state.missing_runs,
                             missing_since=item.after.state.missing_since)
             settings = replace(current.settings, status=item.after.settings.status)
-            if (state, settings) != (current.state, current.settings):
-                self.store.save(replace(current, state=state, settings=settings))
+            if (state, settings) == (current.state, current.settings):
+                return current
+            return replace(current, state=state, settings=settings)
+        self.store.change(item.seed, item.name, edit)
         return planned(item)
 
     def _is_back(self, item: Item) -> None:
         """Forget that a DAT was missing: it is in the download, also if it is not used."""
         record = self.store.get(item.seed, item.name) if item.found else None
         if record and record.state.missing_runs:
-            self.store.save(replace(record, state=State(record.state.reprocess)))
+            self.store.change(item.seed, item.name,
+                              lambda current: replace(current, state=State(current.state.reprocess)))
 
     def _do(self, item: Item) -> DatResult:
+        if item.plan.action not in (*BUILDS, Action.MOVE):
+            return self._place(item)
+        with self.store.locks.place(item.after.target.path):  # until it is saved, no other run can take the place
+            return self._place(item)
+
+    def _place(self, item: Item) -> DatResult:
         action, before, after = item.plan.action, item.before, item.after
         result = planned(item)
         if action in (*BUILDS, Action.MOVE):
@@ -273,7 +291,7 @@ class Executor:
 
     def _check_owner(self, after: Record) -> None:
         """Stop if another DAT has the place now: one that this run did not move yet, or of another process."""
-        if any([self.store.refresh(seed) for seed in self.store.seeds()]):  # noqa: C419 - each one is read again
+        if self.store.refresh_all():
             self.owners = Owners(self.store.records())
         owner = self.owners.conflict(after)
         if owner and self.planner.renamed.get(owner) != after.key:
@@ -379,10 +397,8 @@ class Executor:
         marked = []
         for key in sorted(self.planner.graph().children(self.built) - self.built):
             seed, name = key.split(':', 1)
-            self.store.refresh(seed)
-            record = self.store.get(seed, name)
-            if record and record.status == 'enabled' and record.placement.file:
-                if not record.state.reprocess:
-                    self.store.save(replace(record, state=replace(record.state, reprocess=True)))
+            with self.store.locks.dats([(seed, name)]):  # its own run can be building it
+                record = self.store.change(seed, name, _to_rebuild)
+            if record and _is_placed(record):
                 marked.append(key)
         return marked

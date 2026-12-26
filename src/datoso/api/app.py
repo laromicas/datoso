@@ -5,6 +5,7 @@ import contextlib
 import json
 import re
 import shutil
+from dataclasses import replace
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 
     from datoso.fetch.run import FetchResult
     from datoso.pipeline import RunReport
+    from datoso.store.locks import Locks
 
 MIAS = 'mia.json'
 REFERENCES = {'systems': (SYSTEMS, 'SystemsUrl', list), 'mia': (MIAS, 'GoogleSheetMIAUrl', dict)}
@@ -73,7 +75,12 @@ class Datoso:
     @property
     def transforms(self) -> tuple[Callable[[Path, str], None], ...]:
         """What the plugins do to a built DAT file."""
-        return tuple(plugin.transform for plugin in self.plugins if plugin.transform)
+        def alone(transform: Callable[[Path, str], None]) -> Callable[[Path, str], None]:
+            def run(path: Path, key: str) -> None:
+                with self.events.plugins:
+                    transform(path, key)
+            return run
+        return tuple(alone(plugin.transform) for plugin in self.plugins if plugin.transform)
 
     # ------------------------------------------------------------------ the store
 
@@ -107,10 +114,21 @@ class Datoso:
             self.events.send(Warned(str(error)))
         return migrate(definitions, self._workspace(store), self.paths.database, dry_run=dry_run)
 
+    def own_work(self) -> Workspace:
+        """Return what a run needs in its own thread: a store that no other thread reads or writes.
+
+        The caller holds ``datoso.lock`` for it.
+        """
+        store = Store(self.paths.store).load()
+        store.locks.store_held = True
+        return replace(self.work, store=store)
+
     @contextlib.contextmanager
-    def locked(self, seed: str, *, wait: bool = True, timeout: float | None = None) -> Iterator[None]:
-        """Hold the locks of a run of ``seed``."""
-        shared, own = self.store.locks.store(shared=True), self.store.locks.seed(seed)
+    def locked(self, seed: str, *, wait: bool = True, timeout: float | None = None,
+               locks: Locks | None = None) -> Iterator[None]:
+        """Hold the locks of a run of ``seed`` (``locks``: of its own store)."""
+        locks = locks or self.store.locks
+        shared, own = locks.store(shared=True), locks.seed(seed)
         try:
             shared.acquire(wait=wait, timeout=timeout)
             own.acquire(wait=wait, timeout=timeout)
@@ -129,12 +147,12 @@ class Datoso:
                  **options: Any) -> Iterator[tuple[str, SeedRun | Exception]]:  # noqa: ANN401
         """Run several seeds; yield each one when it ends, with what it did or its error (which stops no other).
 
-        ``workers``: how many are fetched at the same time (``None``: ``PROCESS.SeedWorkers``). The DATs are processed
-        in this thread, one seed at a time. With several, ``ask`` and ``stop`` must allow the events of other seeds.
+        ``workers``: how many run at the same time (``None``: ``PROCESS.SeedWorkers``). ``ask`` is always called in
+        this thread, one question at a time.
         """
         seeds = list(seeds)
         workers = min(len(seeds), self.settings.integer('PROCESS', 'SeedWorkers', 1) if workers is None else workers)
-        if workers > 1 and options.get('fetch'):
+        if workers > 1:
             return together(self, seeds, workers, stop, options)
         return one_by_one(self, seeds, stop, options)
 

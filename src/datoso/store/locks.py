@@ -3,6 +3,8 @@
 - ``datoso.lock``: shared by seed runs, exclusive for global operations (migration, ``import``, rules update).
 - ``<seed>.lock``: exclusive, for one seed's run.
 - ``<seed>.write.lock``: exclusive, for each write of a seed's records (a run may write another seed's).
+- ``places/<sha1 of the folder>.lock``: exclusive, from the check that a place of the DatRoot is free until its record
+  is saved. Taken after the DAT locks, one at a time.
 - DAT locks (``dats/<seed>/<sha1 of the name>.lock``): a DAT and its parents are taken together, in sorted order,
   so two processes cannot deadlock.
 
@@ -123,6 +125,13 @@ class FileLock:
         self.release()
 
 
+class HeldLock(FileLock):
+    """A lock that the caller already has."""
+
+    def acquire(self, *, wait: bool = True, timeout: float | None = None) -> None:
+        """Do nothing."""
+
+
 def dat_key(seed: str, name: str) -> str:
     """Return the ``seed:name`` of a DAT, as parents and owners refer to it."""
     return f'{seed}:{name}'
@@ -134,9 +143,12 @@ class Locks:
     def __init__(self, root: Path) -> None:
         """``root`` is the store folder."""
         self.folder = root / 'locks'
+        self.store_held = False  # the caller of several runs holds ``datoso.lock`` for them (Windows can not share it)
 
     def store(self, *, shared: bool) -> FileLock:
         """``datoso.lock``: shared for a seed run, exclusive for a global operation."""
+        if self.store_held and shared:
+            return HeldLock(self.folder / 'datoso.lock', 'the datoso store', shared=True)
         return FileLock(self.folder / 'datoso.lock', 'the datoso store', shared=shared)
 
     def seed(self, seed: str) -> FileLock:
@@ -146,6 +158,11 @@ class Locks:
     def write(self, seed: str) -> FileLock:
         """``<seed>.write.lock``, exclusive and short: while the seed's records file is read again and written."""
         return FileLock(self.folder / f'{seed}.write.lock', f'the records of {seed}')
+
+    def place(self, folder: str | None) -> FileLock:
+        """Return the lock of a folder of the DatRoot (some disks ignore the case of its name)."""
+        digest = hashlib.sha1((folder or '').lower().encode('utf-8')).hexdigest()  # noqa: S324 - as in ``dat``
+        return FileLock(self.folder / 'places' / f'{digest}.lock', f'the folder {folder}')
 
     def dat(self, seed: str, name: str) -> FileLock:
         """Return the lock of one DAT (its file name is the SHA-1 of the DAT name; the file says the real name)."""

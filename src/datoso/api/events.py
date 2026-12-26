@@ -1,12 +1,14 @@
 """What a run tells its listeners (O11 iv): in order, in the run's thread (``Progress`` also in download threads).
 
-With several fetches at the same time, the events of a fetch come in its own thread.
+When seeds run at the same time, the events of a seed come in its own thread. The listeners of the plugins are never
+called at the same time.
 """
 from __future__ import annotations
 
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
+from threading import RLock
 from typing import TYPE_CHECKING, Any
 
 from datoso.domain.plan import Action
@@ -49,7 +51,7 @@ class ProcessStarted:
 
 @dataclass(frozen=True)
 class SeedsStarted:
-    """Several seeds begin, with fetches at the same time: their events come mixed."""
+    """Several seeds begin, some at the same time: their events come mixed."""
 
     seeds: tuple[str, ...]
 
@@ -137,6 +139,7 @@ class Events:
     def __init__(self) -> None:
         """Start with none."""
         self._listeners: dict[type, list[Callable[[Any], None]]] = defaultdict(list)
+        self.plugins = RLock()  # held while something of a plugin runs
 
     def on(self, event: type, listener: Callable[[Any], None], *, name: str | None = None) -> None:
         """Call ``listener`` with each ``event``; with ``name`` (a plugin), its errors do not stop the run."""
@@ -146,7 +149,8 @@ class Events:
 
         def guarded(value: object) -> None:
             try:
-                listener(value)
+                with self.plugins:
+                    listener(value)
             except Exception as exc:
                 logger.debug('%s', name, exc_info=exc)
                 if event is not Warned:

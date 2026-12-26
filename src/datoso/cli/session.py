@@ -92,6 +92,8 @@ class Session:
         self.reporter = ConsoleReporter(app, self.err, live=self.err.is_terminal and not quiet)
         app.on(events.PlanReady, self._catch_stop)
         app.on(events.RunFinished, self._catch_no_stop)
+        app.on(events.SeedsStarted, lambda _event: self._on_ctrl_c('Stopping'))
+        app.on(events.SeedsFinished, self._catch_no_stop)
         return app
 
     def run(self, seed: str, **options: Any) -> SeedRun:  # noqa: ANN401
@@ -103,7 +105,7 @@ class Session:
             self.reporter.stop()
 
     def run_many(self, seeds: Sequence[str], **options: Any) -> Iterator[tuple[str, SeedRun | Exception]]:  # noqa: ANN401
-        """Run several seeds; with fetches at the same time, a hook prints its lines between the others."""
+        """Run several seeds; at the same time, a hook prints its lines between the others."""
         if self.app.settings.integer('PROCESS', 'SeedWorkers', 1) > 1:
             options['on_output'] = lambda line: logger.info('  %s', line)
         with contextlib.closing(self.app.run_many(seeds, lambda: self.stopped, **options)) as runs:
@@ -116,17 +118,21 @@ class Session:
 
     def _catch_stop(self, event: events.PlanReady) -> None:
         """While DATs are written, the first Ctrl-C stops after the current one, the second at once."""
-        if event.only_plan or current_thread() is not main_thread():  # only the main thread can catch it
+        if not event.only_plan:
+            self._on_ctrl_c('Stopping after this DAT')
+
+    def _on_ctrl_c(self, text: str) -> None:
+        if current_thread() is not main_thread():  # only the main thread can catch it
             return
 
         def stop(_number: int, _frame: FrameType | None) -> None:
             self.stopped = True
             signal.signal(signal.SIGINT, signal.default_int_handler)
-            logger.warning('Stopping after this DAT (Ctrl-C again: at once)')
+            logger.warning('%s (Ctrl-C again: at once)', text)
         signal.signal(signal.SIGINT, stop)
 
     @staticmethod
-    def _catch_no_stop(_event: events.RunFinished) -> None:
+    def _catch_no_stop(_event: events.RunFinished | events.SeedsFinished) -> None:
         if current_thread() is main_thread():
             signal.signal(signal.SIGINT, signal.default_int_handler)
 
@@ -157,8 +163,14 @@ class Session:
         return self._ask if self.terminal else None
 
     def _ask(self, question: MoveQuestion | RenameQuestion) -> bool:
-        with self.reporter.paused():
-            return self._answer(question)
+        main = current_thread() is main_thread()
+        before = signal.signal(signal.SIGINT, signal.default_int_handler) if main else None
+        try:  # Ctrl-C at a question stops all
+            with self.reporter.paused():
+                return self._answer(question)
+        finally:
+            if main:
+                signal.signal(signal.SIGINT, before)
 
     def _answer(self, question: MoveQuestion | RenameQuestion) -> bool:
         if isinstance(question, RenameQuestion):

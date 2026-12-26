@@ -73,8 +73,7 @@ SEED = [
 ALL = [
     *RUN, *RECALCULATE, flag('overwrite', OVERWRITE, text=OVERWRITE_TEXT, panel='Process'),
     param('workers', Annotated[int | None, typer.Option(
-        '-w', '--workers', min=1, help='How many seeds to fetch at the same time (PROCESS.SeedWorkers)',
-        rich_help_panel='Fetch')], None),
+        '-w', '--workers', min=1, help='How many seeds to run at the same time (PROCESS.SeedWorkers)')], None),
     param('exclude', Annotated[list[str] | None, typer.Option(
         '-e', '--exclude', callback=list_callback(), help='Not these seeds, repeat or comma list')], None),
     param('only', Annotated[list[str] | None, typer.Option(
@@ -212,7 +211,8 @@ def run_all(ctx: typer.Context, **values: Any) -> None:  # noqa: ANN401
             result = outcome.exit_code
         if result:
             failed.append(name)
-        code = max(code, result, int(session.stopped))
+        code = max(code, result)
+    code = max(code, int(session.stopped))
     session.reporter.totals([name for name in names if name in ran])
     if failed:
         logger.error('Seeds with errors: %s', ', '.join(failed))

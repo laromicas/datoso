@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
-from threading import Lock
+from threading import Lock, local
 from typing import TYPE_CHECKING
 
 from rich.progress_bar import ProgressBar
@@ -33,8 +33,8 @@ ACTION_STYLES = {
     Action.CONFLICT: 'bold red', Action.ERROR: 'bold red'}  # the others changed nothing: dim
 FETCH_STYLES = {'ok': 'green', 'partial': 'yellow', 'failed': 'bold red'}
 STATE_STYLES = {'Fetching': 'cyan', 'Downloading': 'cyan', 'Extracting': 'blue', 'Processing': 'green',
-                'Done': 'bold green', 'Failed': 'bold red'}
-SEED_ENDS = ('Done', 'Failed')
+                'Done': 'bold green', 'Stopped': 'yellow', 'Failed': 'bold red'}
+SEED_ENDS = ('Done', 'Stopped', 'Failed')
 SEED = 'bold cyan'
 OLD, NEW = 'dim', 'green'  # the two sides of a change
 DOING = (Action.CREATE, Action.UPDATE, Action.MOVE, Action.REPROCESS, Action.DISABLE, Action.RENAME)
@@ -73,13 +73,14 @@ class Reporter:
     def __init__(self, app: Datoso) -> None:
         """Listen to ``app``."""
         self.rows: dict[tuple[str, str], events.Progress] = {}  # by seed and file
-        self.seeds: dict[str, str] = {}  # with fetches at the same time: what each seed does
+        self.seeds: dict[str, str] = {}  # at the same time: what each one does
         self.began = self.spent = 0.0  # when they started, and their time together
         self.shown: tuple[events.Progress, ...] = ()  # the rows, for another thread
         self.active = self.fetching = False  # there is something to show; it is a fetch
         self.lock = Lock()  # downloads report from their threads
         self.done: dict[str, SeedDone] = {}
         self.run = SeedDone()
+        self.here = local()  # .run: the seed whose DATs come in this thread; a run can write DATs of another seed
         for event, show in (
             (events.SeedsStarted, self.many), (events.SeedsFinished, self.many_ended),
             (events.RunFailed, lambda event: self.state(event.seed, 'Failed')),
@@ -185,10 +186,8 @@ class Reporter:
         self.stop()
 
     def processing(self, event: events.ProcessStarted) -> None:
-        """Measure the time from here if the seed had to wait for another one."""
-        if self.seeds:
-            self.of(event.seed).since = time.monotonic()
-            self.state(event.seed, 'Processing')
+        """Say it, if several run."""
+        self.state(event.seed, 'Processing')
 
     def started(self, event: events.RunStarted) -> None:
         """Say which seed runs."""
@@ -217,10 +216,10 @@ class Reporter:
 
     def planned(self, event: events.PlanReady) -> None:
         """Say how many DATs there are, and show a preview."""
-        self.run = self.of(event.seed)
-        self.run.planned_only = event.only_plan
-        self.run.width = min(NAME, max((len(_name(one.key)) for one in event.plan if one.action not in SILENT),
-                                       default=0))
+        run = self.here.run = self.of(event.seed)
+        run.planned_only, run.whole = event.only_plan, bool(self.seeds)
+        run.width = min(NAME, max((len(run.name(one.key)) for one in event.plan if one.action not in SILENT),
+                                  default=0))
         say((event.seed, SEED), f': {"checking" if event.only_plan else "processing"} {len(event.plan)} DATs')
         for result in event.plan if event.only_plan else ():
             self.result(result)
@@ -228,10 +227,11 @@ class Reporter:
     def result(self, result: events.DatResult) -> None:
         """Show what was done (or will be done) with a DAT."""
         level = logging.ERROR if result.action in BAD else logging.DEBUG if result.action in SILENT else logging.INFO
-        word = result.action.value if self.run.planned_only else WORDS[result.action]
-        name = result.key if level == logging.ERROR else _name(result.key)  # an error may be all that -q shows
+        run = getattr(self.here, 'run', self.run)
+        word = result.action.value if run.planned_only else WORDS[result.action]
+        name = result.key if level == logging.ERROR else run.name(result.key)  # an error may be all that -q shows
         line = Text.assemble('  ', (f'{word:<10}', ACTION_STYLES.get(result.action, 'dim')),
-                             f' {name:<{self.run.width}}  ', _detail(result))
+                             f' {name:<{run.width}}  ', _detail(result))
         line.rstrip()
         if result.action not in SILENT:
             line.append_text(move_text(result.origin, result.place, always=result.action is Action.MOVE))
@@ -265,7 +265,7 @@ class Reporter:
         say((event.seed, SEED), ': ', 'checked    ' if report.planned_only else 'processed  ',
             _list([Text('stopped' if report.stopped else '', 'yellow'),
                    *(counts or [Text('there are no DATs', 'dim')]), Text(done.lap(), 'dim')]))
-        self.state(event.seed, 'Failed' if event.run.exit_code else 'Done')
+        self.state(event.seed, 'Stopped' if report.stopped else 'Failed' if event.run.exit_code else 'Done')
 
     def totals(self, seeds: list[str]) -> None:
         """Show a table of the seeds that ran."""
@@ -303,8 +303,13 @@ class SeedDone:
     seconds: float = 0
     width: int = 0  # of the names
     planned_only: bool = False
+    whole: bool = False  # the names have their seed: the lines of several seeds are mixed
     report: RunReport | None = None
     since: float = field(default_factory=time.monotonic)
+
+    def name(self, key: str) -> str:
+        """Return the name of a DAT for its line."""
+        return key if self.whole else _name(key)
 
     def count(self, event: events.Progress) -> None:
         """Add a file."""

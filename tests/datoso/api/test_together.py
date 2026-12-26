@@ -1,5 +1,6 @@
-"""Several seeds with fetches at the same time."""
+"""Several seeds at the same time."""
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Barrier, Event, current_thread, main_thread
@@ -7,7 +8,9 @@ from threading import Barrier, Event, current_thread, main_thread
 import pytest
 
 from datoso.api import LockedError, SeedLoadError, events
+from datoso.domain.plan import Action
 from datoso.errors import SeedFetchError
+from datoso.pipeline.datroot import DatRoot
 from datoso.store import Store
 from tests.datoso.pipeline.conftest import dat_text
 
@@ -30,18 +33,74 @@ def writes(name, before=lambda: None):
     return fetch
 
 
-def test_the_fetches_run_together_and_the_dats_one_seed_at_a_time(work, seeds):
-    barrier = Barrier(3, timeout=10)  # it opens only if the three are there at the same time
-    app = seeds(**{name: writes(name, barrier.wait) for name in 'abc'})
-    threads, going = [], []
-    app.on(events.ProcessStarted, lambda event: going.append(event.seed))
-    app.on(events.DatResult, lambda event: threads.append((current_thread() is main_thread(), going[-1], event.key)))
+def test_the_seeds_run_together(work, seeds):
+    """The fetches, and also the writes: each barrier opens only if the three seeds are there at the same time."""
+    fetching, writing = Barrier(3, timeout=10), Barrier(3, timeout=10)
+    app = seeds(**{name: writes(name, fetching.wait) for name in 'abc'})
+    app.on(events.DatResult, lambda _event: writing.wait())
     done = dict(app.run_many('abc', workers=3, fetch=True, process=True))
     assert {name: run.exit_code for name, run in done.items()} == dict.fromkeys('abc', 0)
-    assert sorted(threads) == [(True, name, f'{name}:{name}') for name in 'abc']
     assert sorted(work.tree()) == ['a/a.dat', 'b/b.dat', 'c/c.dat']
+    assert [record.key for record in app.records.all()] == ['a:a', 'b:b', 'c:c']  # the caller sees them
     runs = json.loads((work.store.root / 'datoso.json').read_text())['runs']
     assert {name: sorted(run) for name, run in runs.items()} == dict.fromkeys('abc', ['fetched', 'processed'])
+
+
+def test_two_seeds_want_the_same_place(work, seeds, monkeypatch):
+    """Both plan it, and find it free. One gets it; the other one is an error, and its next run knows the owner."""
+    planned, place = Barrier(2, timeout=10), DatRoot.place
+
+    def slow(*args, **options):
+        time.sleep(0.2)  # between the check and the record
+        return place(*args, **options)
+    monkeypatch.setattr(DatRoot, 'place', slow)
+
+    def fetch(roms):
+        return lambda ctx: (ctx.folder() / 'same.dat').write_text(dat_text('Same', roms))
+    app = seeds(a=fetch('a'), b=fetch('b'))
+    app.on(events.PlanReady, lambda _event: planned.wait())
+    done = dict(app.run_many('ab', workers=2, fetch=True, process=True))
+    assert sorted(run.exit_code for run in done.values()) == [0, 1]
+    placed = [record.seed for record in app.records.all() if record.placement.file]
+    assert len(placed) == 1
+    assert placed[0] * 40 in work.tree()['Same/same.dat']
+
+
+def test_the_result_is_the_one_of_one_after_another(work, seeds):
+    """Many DATs, places that change, folders that get empty, and parents in the other seeds."""
+    def fetch(seed, system):
+        def fetch(ctx):
+            for number in range(25):
+                (ctx.folder() / f'{seed}{number}.dat').write_text(
+                    dat_text(f'{seed}{number}', 'abc', system=f'{system}{number % 5}/{seed}'))
+        return fetch
+    for system in ('One/', 'Two/', 'One/'):
+        app = seeds(**{seed: fetch(seed, system) for seed in 'abcd'})
+        done = dict(app.run_many('abcd', workers=4, fetch=True, process=True))
+        assert [run.exit_code for run in done.values()] == [0] * 4
+        tree = work.tree()
+        assert len(tree) == 100
+        assert {f'{one.placement.path}/{one.placement.file}' for one in app.records.all()} == set(tree)
+    assert not [path for path in work.root.rglob('*') if path.is_dir() and not any(path.iterdir())]
+    assert not [run for run in dict(app.run_many('abcd', workers=4, process=True)).values()
+                if run.report.count(Action.UNCHANGED) != 25]
+
+
+def test_the_questions_come_in_the_thread_of_the_caller(seeds):
+    def twice(version, name):
+        def fetch(ctx):
+            (ctx.folder() / 'one.dat').write_text(dat_text(name, 'abcdef', version, system='Same'))
+        return fetch
+    dict(seeds(a=twice('2024-01-01', 'Old name'), b=twice('2024-01-01', 'Other old')).run_many(
+        'a', workers=1, fetch=True, process=True))
+    asked = []
+
+    def ask(question):
+        asked.append((current_thread() is main_thread(), question.text))
+        return True
+    app = seeds(a=twice('2024-02-01', 'New name'), b=writes('b'))
+    done = dict(app.run_many('ab', workers=2, fetch=True, process=True, ask=ask))
+    assert ([one[0] for one in asked], done['a'].exit_code) == ([True], 0)
 
 
 @pytest.mark.parametrize('workers', [None, 1])

@@ -1,25 +1,26 @@
-"""Run several seeds: one after another, or with several fetches at the same time.
+"""Run several seeds: one after another, or some at the same time.
 
-Only the fetches run together. The DATs are processed in the thread of the caller, one seed at a time, because all the
-seeds share the records and the DatRoot; so the questions, Ctrl-C and the hooks after a process are there too.
+At the same time, each run has its own thread and its own copy of the records, as if it were another datoso: the locks
+of the store keep them apart. The questions are asked in the thread of the caller, one at a time.
 """
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import replace
+from queue import Empty, SimpleQueue
 from threading import Event
 from typing import TYPE_CHECKING, Any
 
 from datoso.api.events import RunFailed, SeedsFinished, SeedsStarted, Warned
-from datoso.api.runs import FetchStopped, Runner, RunOptions, SeedRun
+from datoso.api.runs import Runner, RunOptions, RunStopped, SeedRun
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
-    from concurrent.futures import Future
 
     from datoso.api.app import Datoso
-    from datoso.fetch.run import FetchResult
 
 Outcome = tuple[str, SeedRun | Exception]
+LOOK = 0.2  # seconds between two looks at a stop
 
 
 def one_by_one(app: Datoso, seeds: Sequence[str], stop: Callable[[], bool], options: dict[str, Any],
@@ -37,40 +38,82 @@ def one_by_one(app: Datoso, seeds: Sequence[str], stop: Callable[[], bool], opti
 
 def together(app: Datoso, seeds: Sequence[str], workers: int, stop: Callable[[], bool], options: dict[str, Any],
              ) -> Iterator[Outcome]:
-    """Fetch ``workers`` seeds at the same time, and process each one after its fetch."""
-    halted, runs = Event(), RunOptions(**options)
-
-    def failed(seed: str, error: Exception) -> Outcome:
-        app.events.send(RunFailed(seed, str(error)))
-        return seed, error
-    _ = app.store  # read, or migrated, before there are threads
-    app.events.send(SeedsStarted(tuple(seeds)))
-    fetches: dict[Future[FetchResult], Runner] = {}
+    """Run ``workers`` seeds at the same time; yield each one when it ends."""
+    lock = app.store.locks.store(shared=True)  # the first use of the store reads or migrates it: before the threads
     try:
+        lock.acquire(wait=options.get('wait', True), timeout=options.get('timeout'))
+    except Exception as exc:  # noqa: BLE001 - as in one_by_one
+        yield from ((seed, exc) for seed in seeds)
+        return
+    app.events.send(SeedsStarted(tuple(seeds)))
+    try:
+        yield from _Crew(app, stop, RunOptions(**options)).run(seeds, workers)
+    finally:
+        app.store.load()  # what the runs wrote
+        lock.release()
+        app.events.send(SeedsFinished())
+
+
+class _Crew:
+    """The threads, and what they ask of the caller's thread."""
+
+    def __init__(self, app: Datoso, stop: Callable[[], bool], options: RunOptions) -> None:
+        self.app, self.stop, self.halted = app, stop, Event()
+        self.answer = options.ask
+        self.options = replace(options, ask=self.ask) if options.ask else options
+        self.inbox: SimpleQueue[Future | tuple[Any, Future]] = SimpleQueue()  # a run that ended, or a question
+
+    def stopping(self) -> bool:
+        return self.halted.is_set() or self.stop()
+
+    def one(self, seed: str) -> SeedRun:
+        """Run a seed (in its thread)."""
+        if self.stopping():
+            raise RunStopped
+        return Runner(self.app, self.app.seeds.load(seed), self.options, self.stopping,
+                      self.app.own_work()).run()
+
+    def ask(self, question: object) -> Any:  # noqa: ANN401
+        """Let the caller's thread ask, and wait for the answer (in the thread of a run)."""
+        answer: Future = Future()
+        self.inbox.put((question, answer))
+        while not self.stopping():
+            try:
+                return answer.result(LOOK)
+            except TimeoutError:
+                continue
+        raise RunStopped
+
+    def run(self, seeds: Sequence[str], workers: int) -> Iterator[Outcome]:
+        """Start the runs; answer the questions, and yield the runs that end."""
+        _ = self.app.work  # made before there are threads
+        going: dict[Future[SeedRun], str] = {}
         with ThreadPoolExecutor(workers, thread_name_prefix='datoso seed') as pool:
             try:
                 for seed in seeds:
+                    run = pool.submit(self.one, seed)
+                    going[run] = seed
+                    run.add_done_callback(self.inbox.put)
+                while going:
                     try:
-                        runner = Runner(app, app.seeds.load(seed), runs, stop,
-                                        stop_fetch=lambda: halted.is_set() or stop())
-                    except Exception as exc:  # noqa: BLE001 - as in one_by_one
-                        yield failed(seed, exc)
+                        found = self.inbox.get(timeout=LOOK)
+                    except Empty:
                         continue
-                    fetches[pool.submit(runner.fetch)] = runner
-                for fetch in as_completed(fetches):
-                    if stop():
-                        return
-                    runner = fetches[fetch]
+                    if isinstance(found, tuple):
+                        question, answer = found
+                        if not self.stopping():
+                            answer.set_result(self.answer(question))
+                        continue
+                    seed = going.pop(found)
                     try:
-                        outcome = runner.seed, runner.finish(fetch.result())
+                        outcome = found.result()
+                    except RunStopped:
+                        continue
                     except Exception as exc:  # noqa: BLE001 - as in one_by_one
-                        outcome = failed(runner.seed, exc)
-                    yield outcome
+                        self.app.events.send(RunFailed(seed, str(exc)))
+                        outcome = exc
+                    yield seed, outcome
             finally:
-                halted.set()
-                if going := [runner.seed for fetch, runner in fetches.items() if not (fetch.cancel() or fetch.done())]:
-                    app.events.send(Warned(f'stopping the fetch of {", ".join(going)}'))
-    except FetchStopped:
-        return
-    finally:
-        app.events.send(SeedsFinished())
+                self.halted.set()
+                if left := [seed for run, seed in going.items() if not (run.cancel() or run.done())]:
+                    self.app.events.send(Warned(f'stopping {", ".join(left)}'))
