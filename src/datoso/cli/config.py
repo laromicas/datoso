@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 
 from datoso import ROOT_FOLDER
-from datoso.api import QueryError
+from datoso.api import QueryError, SeedLoadError
 from datoso.api.app import REFERENCES
 from datoso.cli.options import command, exclusive
 from datoso.cli.output import logger
@@ -118,13 +118,30 @@ def save_settings(session: Session, file: Path) -> None:
 def set_value(session: Session, name: str, value: str, *, file: Path, yes: bool) -> None:
     """Write one setting."""
     section, option = _split(name)
-    if not session.settings.has(section, option):
+    if not session.settings.has(section, option) and not of_a_seed(session, section, option):
         logger.warning('%s.%s is not a setting that datoso knows', section, option)
         if not session.confirm('Write it anyway?', yes=yes):
             raise typer.Exit(1)
     text = file.read_text(encoding='utf-8') if file.is_file() else ''
     _write(file, with_value(text, section, option, value))
     logger.info('%s.%s = %s in %s', section, option, value, file)
+
+
+def of_a_seed(session: Session, section: str, option: str) -> bool:
+    """Whether a seed can have this setting: its options and exports, and all of ``[PROCESS]`` and ``[DOWNLOAD]``."""
+    seeds = session.app.seeds
+    name = next((one for one in seeds.names() if one.upper() == section), None)
+    if name is None:
+        return False
+    if any(session.settings.has(core, option) for core in ('PROCESS', 'DOWNLOAD')):
+        return True
+    try:
+        seed = seeds.load(name)
+    except SeedLoadError:
+        return False
+    keys = [*(one.config for one in seed.options if one.section in (None, section)),
+            *(f'Export{one.name}' for one in seed.exports)]
+    return option.lower() in map(str.lower, keys)
 
 
 def unset_value(session: Session, name: str, file: Path) -> None:

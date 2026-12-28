@@ -1,5 +1,7 @@
 release 2.0.0b9
 - datoso[all] installs mameredump too; it also has its own extra, datoso[mameredump]
+- Fixed: config --set said that the options, hooks and exports of a seed are not known settings
+- README: how to run your own commands (hooks) and copy extra files (exports)
 
 release 2.0.0b8
 - New: datoso all --workers N (PROCESS.SeedWorkers, default 1) runs several seeds at the same time, with a line for each
