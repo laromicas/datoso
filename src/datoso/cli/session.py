@@ -15,7 +15,7 @@ import typer
 from rich.console import Console
 from rich.text import Text
 
-from datoso.api import Datoso, MoveQuestion, RenameQuestion, events
+from datoso.api import Datoso, MoveQuestion, RenameQuestion, SeedQuestion, events
 from datoso.api.report import move_text
 from datoso.cli.output import ConsoleReporter, logger, set_up_logging
 from datoso.settings import Settings, load_settings
@@ -158,11 +158,11 @@ class Session:
         return typer.confirm(question, default=default, err=True)
 
     @property
-    def ask(self) -> Callable[[MoveQuestion | RenameQuestion], Any] | None:
+    def ask(self) -> Callable[[MoveQuestion | RenameQuestion | SeedQuestion], Any] | None:
         """Answer the questions of the API (``None``: nobody can)."""
         return self._ask if self.terminal else None
 
-    def _ask(self, question: MoveQuestion | RenameQuestion) -> bool:
+    def _ask(self, question: MoveQuestion | RenameQuestion | SeedQuestion) -> bool:
         main = current_thread() is main_thread()
         before = signal.signal(signal.SIGINT, signal.default_int_handler) if main else None
         try:  # Ctrl-C at a question stops all
@@ -172,7 +172,12 @@ class Session:
             if main:
                 signal.signal(signal.SIGINT, before)
 
-    def _answer(self, question: MoveQuestion | RenameQuestion) -> bool:
+    def _answer(self, question: MoveQuestion | RenameQuestion | SeedQuestion) -> bool:
+        if isinstance(question, SeedQuestion):
+            try:
+                return typer.confirm(f'{question.seed}: {question.text}', default=question.certain, err=True)
+            except typer.Abort:  # else the fetch takes it as an error of the seed
+                raise KeyboardInterrupt from None
         if isinstance(question, RenameQuestion):
             return typer.confirm(question.text, default=question.certain, err=True)
         self.show_list([Text(key).append_text(move_text(old, new)) for key, old, new in question.moves])

@@ -53,7 +53,8 @@ RUN = [
 RECALCULATE = [
     flag('recalculate', '--recalculate', text='Only move the DATs whose place changed (systems sheet, settings)',
          panel='Process'),
-    flag('yes', '-y', '--yes', text='With --recalculate: move without asking', panel='Process'),
+    flag('yes', '-y', '--yes', text='Answer yes: to the questions of a seed that fetches, and to --recalculate'),
+    flag('no', '--no', text='Answer no to the questions of a seed that fetches'),
 ]
 OVERWRITE = '--overwrite'
 SKIPPED = ('(not in "all") ', 'yellow')  # before the description of a seed that ``datoso all`` skips
@@ -92,13 +93,17 @@ def run_options(session: Session, values: dict[str, Any]) -> dict[str, Any]:
     if not (options['fetch'] or options['process'] or options['dry_run']):
         msg = 'say what to do: --fetch, --process or --dry-run'
         raise typer.BadParameter(msg)
-    options['ask'] = session.ask
+    yes, no = values.pop('yes'), values.pop('no')
+    if yes and no:
+        msg = '--yes and --no can not be used together'
+        raise typer.BadParameter(msg)
+    options['ask'], options['answer'] = session.ask, True if yes else False if no else None
     return options
 
 
 def recalculate(session: Session, seeds: Callable[[], list[str]], values: dict[str, Any]) -> None:
     """Do ``--recalculate`` and exit, if it was given."""
-    wanted, yes = values.pop('recalculate'), values.pop('yes')
+    wanted, yes = values.pop('recalculate'), values['yes']
     if not wanted:
         return
     if values['fetch'] or values['process']:

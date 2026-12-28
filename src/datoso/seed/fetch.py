@@ -76,5 +76,8 @@ class FetchContext(Protocol):
         missing.
         """
 
+    def confirm(self, question: str, *, default: bool = True) -> bool:
+        """Ask the user something and return the answer; ``default`` if nobody can answer (no terminal)."""
+
     def progress(self, label: str, done: int, total: int | None = None, *, size: bool = False) -> None:
         """Report a step of the seed's own (downloads report themselves); ``size``: the numbers are bytes."""

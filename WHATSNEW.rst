@@ -1,6 +1,7 @@
 release 2.0.0b9
 - datoso[all] installs mameredump too; it also has its own extra, datoso[mameredump]
 - Fixed: config --set said that the options, hooks and exports of a seed are not known settings
+- New: a seed can ask while it fetches (ctx.confirm). --yes and --no answer; without a terminal, the default answer is used
 - README: how to run your own commands (hooks) and copy extra files (exports)
 
 release 2.0.0b8
