@@ -56,8 +56,11 @@ def backup_mode(definition: SeedDefinition, settings: Settings) -> str:
 
 def run_fetch(definition: SeedDefinition, settings: Settings, store: Store, downloads: Path,  # noqa: PLR0913
               report_progress: Callable[[FetchProgress], None] | None = None, *,
-              redownload: bool = False) -> FetchResult:
-    """Fetch one seed into ``<downloads>/<seed>/dats``; ``redownload`` ignores the files already kept."""
+              redownload: bool = False, confirm: Callable[[str, bool], bool] | None = None) -> FetchResult:
+    """Fetch one seed into ``<downloads>/<seed>/dats``.
+
+    ``redownload`` ignores the files already kept; ``confirm(question, default)`` answers the questions of the seed.
+    """
     seed = definition.name
     if definition.fetch is None:
         msg = f'{seed} has no fetch: put its DATs in its download folder'
@@ -73,7 +76,7 @@ def run_fetch(definition: SeedDefinition, settings: Settings, store: Store, down
         kept = KeptFiles(folder, seed) if backup_mode(definition, settings) == 'files' else None
         staging.begin()
         context = Context(seed, SeedSettings(settings, seed), staging, downloader, kept=kept, redownload=redownload,
-                          made=_made(kept, before, definition))
+                          made=_made(kept, before, definition), confirm=confirm)
         definition.fetch(context)
         if staging.is_empty() and not context.coverage.same:
             errors = '; '.join(context.coverage.failed.values())

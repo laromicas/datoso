@@ -40,6 +40,9 @@ pip install datoso
 # Install datoso with all official plugins (private is installed on its own: datoso[private])
 pip install datoso[all]
 
+# The 2.0 beta: say its version, because pip prefers the last stable one (1.4)
+pip install "datoso[all]>=2.0.0b8"
+
 # Install datoso with only one of the plugins
 pip install datoso[SEED_NAME]
 # e.g.
@@ -62,6 +65,7 @@ pip install datoso_seed_nointro
 | `fbneo` | FinalBurn Neo |
 | `eggman` | Eggman's collections: TeknoParrot, Arcade Repository, eXo, GoodTools and more |
 | `lostlevel` | Lost Level Archive: homebrew, hacks, translations, prototypes |
+| `mameredump` | MAME Redump: Redump discs as NKit RVZ and CHD |
 | `tdc` | Total DOS Collection |
 | `vpinmame` | Visual PinMAME |
 | `enhanced` | Enhanced ROMs: MSU-1, MD+, enhanced colors, speed hacks |
@@ -150,6 +154,35 @@ To do it always (also in the full-screen program): `datoso config --set PROCESS.
 - The result is the same as one after another, and a seed that fails does not stop the others.
 - It helps most with slow sites and slow disks. The total time can not be less than the time of the slowest seed.
 - Each seed also downloads several files at the same time (`DOWNLOAD.Workers`), so 4 seeds can be 40 downloads.
+
+### Run your own commands
+
+datoso can run a command of yours after each seed. None is active until you set it:
+
+| Setting | When | `DATOSO_RESULT` |
+|---|---|---|
+| `HookAfterFetch` | after each fetch, also a failed one | `ok`, `partial` or `failed` |
+| `HookAfterProcess` | after each process | `ok` or `errors` |
+
+```bash
+datoso config --set PROCESS.HookAfterProcess /home/me/after.sh   # for every seed
+datoso config --set REDUMP.HookAfterFetch /home/me/redump.sh     # only for redump; it runs before the one of PROCESS
+```
+
+The command also gets `DATOSO_SEED` (the name of the seed) and `DATOSO_DOWNLOAD` (the folder with its DATs):
+
+```bash
+#!/bin/bash
+[ "$DATOSO_RESULT" = ok ] || exit 0
+echo "$DATOSO_SEED: the DATs are in $DATOSO_DOWNLOAD"
+```
+
+If the command fails, datoso shows a warning and continues. With several seeds at the same time, two commands can run at
+the same time.
+
+To copy the extra files of a seed you do not need a command: `datoso config --set REDUMP.ExportCues /my/folder` copies the
+cue files after each good fetch. That folder must be only for them: old zips that are not in the download any more are
+removed from it. `EGGMAN.ExportExtras` copies the readmes of eggman, and removes nothing.
 
 ### Seeds that `datoso all` skips
 

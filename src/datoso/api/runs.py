@@ -35,6 +35,15 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
+class SeedQuestion:
+    """A yes/no question of a seed while it fetches."""
+
+    seed: str
+    text: str
+    certain: bool = True  # the default answer
+
+
+@dataclass(frozen=True)
 class RunOptions:
     """How to run a seed."""
 
@@ -47,7 +56,8 @@ class RunOptions:
     process_anyway: bool = False  # also after a failed fetch
     wait: bool = True  # for the locks
     timeout: float | None = None  # seconds; None: no limit
-    ask: Callable[[RenameQuestion], Any] | None = None  # is this DAT the new name of that one?
+    ask: Callable[[RenameQuestion | SeedQuestion], Any] | None = None  # answers the questions; None: nobody can
+    answer: bool | None = None  # to every SeedQuestion, without asking
     on_output: Callable[[str], None] | None = None  # takes each line that the hooks print; None: they print it
 
 
@@ -102,12 +112,18 @@ class Runner:
         app, options = self.app, self.options
         with app.locked(self.seed, wait=options.wait, timeout=options.timeout, locks=self.work.store.locks):
             result = run_fetch(self.definition, app.settings, self.work.store, app.paths.downloads, self._progress,
-                               redownload=options.redownload)
+                               redownload=options.redownload, confirm=self._confirm)
             self.send(FetchFinished(self.seed, result))
             if result.result != 'failed':
                 self._export()
         self._hooks('HookAfterFetch', result.result)
         return result
+
+    def _confirm(self, question: str, default: bool) -> bool:  # noqa: FBT001
+        options = self.options
+        if options.answer is not None:
+            return options.answer
+        return bool(options.ask(SeedQuestion(self.seed, question, default))) if options.ask else default
 
     def _progress(self, step: FetchProgress) -> None:
         if self.stop_fetch():

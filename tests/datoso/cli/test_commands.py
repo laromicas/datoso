@@ -87,6 +87,16 @@ def test_config(cli, tmp_path):
     assert '[PREFIXES]' in (tmp_path / 'cwd/.datosorc').read_text()
 
 
+def test_config_knows_the_settings_of_a_seed(cli):
+    for key in ('Include', 'include', 'HookAfterFetch', 'ReleaseMode', 'Workers'):
+        code, _, err = cli('config', '--set', f'x.{key}', '1')
+        assert (code, 'not a setting' in err) == (0, False), key
+    for name in ('X.Odd', 'X.Tool', 'BROKEN.Include', 'Other.HookAfterFetch'):  # Tool is in [DOWNLOAD]
+        code, _, err = cli('config', '--set', name, '1')
+        assert (code, 'not a setting' in err) == (4, True), name
+    assert cli('config', '--set', 'BROKEN.HookAfterFetch', '1')[0] == 0
+
+
 def test_config_moves_the_places_of_1x(cli, tmp_path, monkeypatch):
     for name in ('DATOSOPATH', 'DOWNLOADPATH'):
         monkeypatch.delenv(f'DATOSO_PATHS__{name}')

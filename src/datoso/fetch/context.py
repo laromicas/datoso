@@ -26,17 +26,18 @@ class Context:
     """One fetch: everything goes into the staging folder."""
 
     def __init__(self, seed: str, settings: SeedSettings, staging: Staging, downloader: Downloader, *,  # noqa: PLR0913
-                 kept: KeptFiles | None = None, made: dict | None = None, redownload: bool = False) -> None:
+                 kept: KeptFiles | None = None, made: dict | None = None, redownload: bool = False,
+                 confirm: Callable[[str, bool], bool] | None = None) -> None:
         """Use a ``staging`` that has begun.
 
         ``kept``: the files of the backup mode ``files``; ``made``: its last snapshot, if ``dats/`` is still that one;
-        ``redownload``: download everything, whatever is kept.
+        ``redownload``: download everything, whatever is kept; ``confirm`` asks the user (``None``: nobody is there).
         """
         self.settings, self.staging, self.downloader = settings, staging, downloader
         self.work = staging.work
         self.log = logging.getLogger(f'datoso_seed_{seed}')
         self.coverage = Coverage()
-        self.kept, self.made, self.redownload = kept, made, redownload
+        self.kept, self.made, self.redownload, self.answer = kept, made, redownload, confirm
         self.origins: dict[str, Origin] = {}  # by path in the download
         self.published: dict[Path, Published] = {}
 
@@ -187,6 +188,10 @@ class Context:
         else:
             self.coverage.partial.discard(folder)
         self.coverage.failed[folder] = f'{before}; {error}' if before else str(error)
+
+    def confirm(self, question: str, *, default: bool = True) -> bool:
+        """See ``FetchContext.confirm``."""
+        return self.answer(question, default) if self.answer else default
 
     def progress(self, label: str, done: int, total: int | None = None, *, size: bool = False) -> None:
         """See ``FetchContext.progress``."""

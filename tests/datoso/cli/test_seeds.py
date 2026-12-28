@@ -39,6 +39,34 @@ def test_fetch_shows_the_plan_and_process_does_it(work, cli):
     assert '1 rebuilt' in cli('x', '-p', '--overwrite')[2]
 
 
+def asks(ctx):
+    """Ask, and bring a DAT with the name of the answer."""
+    (ctx.folder() / 'one.dat').write_text(dat_text(f'Said {ctx.confirm("Close it?")}'))
+
+
+@pytest.mark.parametrize(('flags', 'said'), [((), True), (('--yes',), True), (('--no',), False)])
+@pytest.mark.parametrize('command', [('x',), ('all', '-e', 'broken', '-w', '2')])
+def test_a_seed_asks_nothing_without_a_terminal(work, cli, command, flags, said):
+    cli.changes['fetch'] = asks
+    code, _, err = cli(*command, '-f', '-p', *flags)
+    assert (code, 'Close it?' in err, list(work.tree())) == (0, False, [f'Said {said}/one.dat'])
+
+
+@pytest.mark.parametrize(('answer', 'said'), [('\n', True), ('n\n', False)])
+@pytest.mark.parametrize('command', [('x',), ('all', '-e', 'broken', '-w', '2')])
+def test_a_seed_asks_on_a_terminal(work, cli, terminal, command, answer, said):  # noqa: ARG001, PLR0913
+    cli.changes['fetch'] = asks
+    code, _, err = cli(*command, '-f', '-p', answer=answer)
+    assert (code, 'x: Close it? [Y/n]' in err, list(work.tree())) == (0, True, [f'Said {said}/one.dat'])
+    assert '[Y/n]' not in cli(*command, '-f', '--no')[2]
+
+
+def test_ctrl_c_at_the_question_of_a_seed_stops(work, cli, terminal):  # noqa: ARG001
+    cli.changes['fetch'] = asks
+    code, _, err = cli('x', '-f', '-p', answer='')
+    assert (code, 'the fetch failed' in err, work.tree()) == (130, False, {})
+
+
 def test_the_options_of_a_seed_change_its_settings(work, cli):
     cli.changes['fetch'] = fetch
     cli('x', '-f', '-p', '-i', 'a,b', '-dl', 'curl', '--visible')
@@ -51,7 +79,8 @@ def test_the_options_of_a_seed_change_its_settings(work, cli):
 @pytest.mark.parametrize('args', [
     ['x'], ['x', '--lower', '--upper', '--restore-backup', '2024-01-01'], ['x', '--proc'], ['no'], ['broken', '-f'],
     ['seed', 'details', 'broken'], ['all'], ['all', '-f', '-o', 'no'], ['--wrong'],
-    ['seed', 'forget', 'x', '--yes'], ['log']])
+    ['seed', 'forget', 'x', '--yes'], ['log'],
+    ['x', '-f', '--yes', '--no']])
 def test_wrong_usage_is_4(cli, args):
     assert cli(*args)[0] == 4
 
